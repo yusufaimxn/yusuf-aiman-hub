@@ -107,9 +107,55 @@ function ShareDialog() {
   </div>;
 }
 
+// Small screens: past the top the header drops to one row, hides while scrolling down and returns on the way up.
+function useMobileHeader(menuOpen, searchOpen, headerRef) {
+  const [mode, setMode] = useState('full');
+  useEffect(() => {
+    const narrow = window.matchMedia('(max-width:900px)');
+    let lastY = window.scrollY;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const y = Math.max(0, window.scrollY);
+      const delta = y - lastY;
+      const busy = menuOpen || searchOpen || headerRef.current?.contains(document.activeElement);
+      setMode(current => {
+        if (!narrow.matches || y < 60) return 'full';
+        if (busy) return 'compact';
+        if (delta > 6 && y > 140) return 'hidden';
+        if (delta < -6) return 'compact';
+        return current === 'full' ? 'compact' : current;
+      });
+      if (Math.abs(delta) > 6 || y < 60) lastY = y;
+    };
+    const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(update); };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    narrow.addEventListener('change', update);
+    return () => { window.removeEventListener('scroll', onScroll); narrow.removeEventListener('change', update); if (frame) window.cancelAnimationFrame(frame); };
+  }, [menuOpen, searchOpen, headerRef]);
+  useEffect(() => {
+    if (mode === 'full') delete document.documentElement.dataset.header;
+    else document.documentElement.dataset.header = mode;
+  }, [mode]);
+  useEffect(() => () => { delete document.documentElement.dataset.header; }, []);
+  return mode;
+}
+
 function Header() {
   const [open, setOpen] = useState(false);
-  return <header className="site-header">
+  const [searchOpen, setSearchOpen] = useState(false);
+  const headerRef = useRef(null);
+  const mode = useMobileHeader(open, searchOpen, headerRef);
+  useEffect(() => { if (mode === 'full') setSearchOpen(false); }, [mode]);
+  useEffect(() => {
+    if (!searchOpen) return undefined;
+    headerRef.current?.querySelector('.header-search input')?.focus();
+    const onDown = event => { if (!headerRef.current?.contains(event.target)) setSearchOpen(false); };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [searchOpen]);
+  return <header className={`site-header ${searchOpen ? 'search-open' : ''}`} ref={headerRef}>
     <div className="container header-inner">
       <a href="/" className="brand" aria-label="Yusuf Aiman home"><img src={logo} alt="Yusuf Aiman" /><span><strong>yusufaimxn</strong><small>Technology, Made Understandable.</small></span></a>
       <HeaderSearch />
@@ -117,7 +163,7 @@ function Header() {
         {navItems.map(([label, href]) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>)}
         <a className="nav-external" href={portfolioUrl} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>Portfolio <Icon name="external" /><span className="sr-only">(opens in a new tab)</span></a>
       </nav>
-      <div className="header-actions"><ThemeToggle /><button className="menu-toggle" onClick={() => setOpen(!open)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}><Icon name={open ? 'close' : 'menu'} /></button></div>
+      <div className="header-actions"><button className="header-search-toggle" type="button" onClick={() => { setSearchOpen(!searchOpen); setOpen(false); }} aria-label={searchOpen ? 'Close search' : 'Search'} aria-expanded={searchOpen}><Icon name={searchOpen ? 'close' : 'search'} /></button><ThemeToggle /><button className="menu-toggle" onClick={() => setOpen(!open)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}><Icon name={open ? 'close' : 'menu'} /></button></div>
     </div>
   </header>;
 }
