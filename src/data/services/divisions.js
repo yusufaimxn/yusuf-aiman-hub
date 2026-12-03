@@ -1,6 +1,7 @@
 export const serviceDivisions = [
   {
     id: 'web',
+    shortName: 'Websites',
     code: 'WEB',
     name: 'Website Development',
     slug: 'website-development',
@@ -10,6 +11,7 @@ export const serviceDivisions = [
   },
   {
     id: 'web-applications',
+    shortName: 'Web apps',
     code: 'WAS',
     name: 'Web Application and Systems Development',
     slug: 'web-applications',
@@ -19,6 +21,7 @@ export const serviceDivisions = [
   },
   {
     id: 'desktop',
+    shortName: 'Desktop',
     code: 'DSK',
     name: 'Desktop Software Development',
     slug: 'desktop-software',
@@ -28,6 +31,7 @@ export const serviceDivisions = [
   },
   {
     id: 'mobile',
+    shortName: 'Mobile',
     code: 'MOB',
     name: 'Mobile Application Development',
     slug: 'mobile-applications',
