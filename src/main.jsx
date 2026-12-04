@@ -5,16 +5,12 @@ import { useCatalog, getCatalog } from './lib/catalog';
 import { Icon, ThemeToggle, formatPrice, getPricing } from './ui/shared';
 import './styles.css';
 
-// Loaded only on /admin, so visitors never download the dashboard.
-const AdminApp = React.lazy(() => import('./admin/AdminApp.jsx'));
+// The admin moved to its own app; old /admin links are sent there (vercel.json redirects too).
+const ADMIN_URL = 'https://admin.yusufaiman.me';
 
 const logo = '/logo.png';
 const whatsappNumber = '601158955662';
 
-const navItems = [
-  ['Resources', '/#catalog'], ['Courses', '/courses'],
-  ['Apps', '/apps'], ['Services', '/services']
-];
 const portfolioUrl = 'https://yusufaiman.me';
 
 function getCardTags(product) {
@@ -142,11 +138,11 @@ function useMobileHeader(menuOpen, searchOpen, headerRef) {
   return mode;
 }
 
+// Everything lives on the home page now, so the header only needs search, Portfolio and the theme switch.
 function Header() {
-  const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const headerRef = useRef(null);
-  const mode = useMobileHeader(open, searchOpen, headerRef);
+  const mode = useMobileHeader(false, searchOpen, headerRef);
   useEffect(() => { if (mode === 'full') setSearchOpen(false); }, [mode]);
   useEffect(() => {
     if (!searchOpen) return undefined;
@@ -159,11 +155,7 @@ function Header() {
     <div className="container header-inner">
       <a href="/" className="brand" aria-label="Yusuf Aiman home"><img src={logo} alt="Yusuf Aiman" /><span><strong>yusufaimxn</strong><small>Technology, Made Understandable.</small></span></a>
       <HeaderSearch />
-      <nav className={`main-nav ${open ? 'is-open' : ''}`} aria-label="Main navigation">
-        {navItems.map(([label, href]) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>)}
-        <a className="nav-external" href={portfolioUrl} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>Portfolio <Icon name="external" /><span className="sr-only">(opens in a new tab)</span></a>
-      </nav>
-      <div className="header-actions"><button className="header-search-toggle" type="button" onClick={() => { setSearchOpen(!searchOpen); setOpen(false); }} aria-label={searchOpen ? 'Close search' : 'Search'} aria-expanded={searchOpen}><Icon name={searchOpen ? 'close' : 'search'} /></button><ThemeToggle /><button className="menu-toggle" onClick={() => setOpen(!open)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}><Icon name={open ? 'close' : 'menu'} /></button></div>
+      <div className="header-actions"><button className="header-search-toggle" type="button" onClick={() => setSearchOpen(!searchOpen)} aria-label={searchOpen ? 'Close search' : 'Search'} aria-expanded={searchOpen}><Icon name={searchOpen ? 'close' : 'search'} /></button><a className="header-portfolio" href={portfolioUrl} target="_blank" rel="noopener noreferrer">Portfolio <Icon name="external" /><span className="sr-only">(opens in a new tab)</span></a><ThemeToggle /></div>
     </div>
   </header>;
 }
@@ -171,9 +163,9 @@ function Header() {
 function Footer() {
   return <footer className="footer"><div className="container footer-grid">
     <div><a className="brand footer-brand" href="/"><img src={logo} alt="Yusuf Aiman" /><span><strong>yusufaimxn</strong><small>Technology, Made Understandable.</small></span></a><p className="footer-copy">Making technology clearer, more practical and closer to everyday life.</p></div>
-    <div><h4>Explore</h4><a href="/#catalog">Resources</a><a href="/courses">Courses</a><a href="/apps">Apps</a></div>
-    <div><h4>Help</h4><a href="/services">Services</a><a href="/faq">FAQ</a><a href="/contact">Contact</a><a href={portfolioUrl} target="_blank" rel="noopener noreferrer">Portfolio ↗</a></div>
-    <div className="footer-note"><span className="eyebrow">Stay curious</span><h3>Technology becomes easier to understand when we break it down clearly.</h3><a href="/#catalog" className="text-link">Explore resources <Icon name="arrow" /></a></div>
+    <div><h4>Explore</h4><a href="/resources">Resources</a><a href="/courses">Courses</a><a href="/apps">Apps</a><a href="/services">Services</a></div>
+    <div><h4>Help</h4><a href="/faq">FAQ</a><a href="/contact">Contact</a><a href={portfolioUrl} target="_blank" rel="noopener noreferrer">Portfolio ↗</a></div>
+    <div className="footer-note"><span className="eyebrow">Stay curious</span><h3>Technology becomes easier to understand when we break it down clearly.</h3><a href="/resources" className="text-link">Explore the hub <Icon name="arrow" /></a></div>
   </div><div className="container footer-bottom"><span>© {new Date().getFullYear()} Yusuf Aiman. All rights reserved.</span><span><a href="/privacy-policy">Privacy</a><a href="/terms">Terms</a></span></div></footer>;
 }
 
@@ -339,24 +331,30 @@ function AppAction({ application }) {
   return <a className="button button-primary" href={application.downloadUrl} target="_blank" rel="noopener noreferrer">Open app <Icon name="arrow" /></a>;
 }
 
-function ApplicationCard({ application }) {
-  const href = appPath(application);
-  return <article className="application-card">
-    <a className="application-card-top" href={href} tabIndex={-1} aria-hidden="true">
-      <div className="application-logo-frame"><img src={application.logo} alt="" /></div>
-      <span className="application-status"><i />{isAppAvailable(application) ? 'Available' : 'Coming Soon'}</span>
-    </a>
-    <div className="application-card-body">
-      <div className="application-meta"><span>{application.category}</span><span>Omni</span></div>
-      <h3><a href={href}>{application.name}</a></h3>
-      <p>{application.description}</p>
-    </div>
-    <div className="application-card-action"><AppAction application={application} /><ShareButton title={application.name} path={href} /></div>
-  </article>;
+// Every card in the hub shares one shape: media, title, two lines of text, a tag row, then status and a full-width action with share.
+function CardFoot({ status, action, share }) {
+  return <div className="sf-card-foot"><div className="sf-card-status">{status}</div><div className="sf-card-actions">{action}{share}</div></div>;
 }
 
+function ApplicationCard({ application, index = 0 }) {
+  const href = appPath(application);
+  const available = isAppAvailable(application);
+  return <motion.article className="sf-card app-card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: Math.min(index, 8) * 0.03 }}>
+    <a className="sf-card-media app-card-media" href={href} tabIndex={-1} aria-hidden="true">
+      <span className="application-logo-frame"><img src={application.logo} alt="" loading="lazy" decoding="async" /></span>
+      <span className="sf-badge">{application.category}</span>{application.featured && <span className="sf-flag">Featured</span>}
+    </a>
+    <div className="sf-card-body">
+      <h3><a href={href}>{application.name}</a></h3>
+      <p>{application.description}</p>
+      <div className="sf-tags"><span>Omni</span></div>
+    </div>
+    <CardFoot status={<span className={`sf-price ${available ? 'is-free' : 'is-soon'}`}>{available ? 'Available' : 'Coming soon'}</span>} action={<AppAction application={application} />} share={<ShareButton title={application.name} path={href} />} />
+  </motion.article>;
+}
+
+
 const currentPath = () => window.location.pathname.replace(/\/$/, '') || '/';
-const scrollToId = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 const searchStore = { q: new URLSearchParams(window.location.search).get('q') || '', subs: new Set() };
 const subscribeSearch = fn => { searchStore.subs.add(fn); return () => searchStore.subs.delete(fn); };
@@ -436,7 +434,7 @@ function HeaderSearch() {
 function StoreHero({ eyebrow, title, text, stats }) {
   return <section className="sf-hero"><div className="container sf-hero-inner">
     <div><span className="eyebrow">{eyebrow}</span><h1>{title}</h1>{text && <p>{text}</p>}</div>
-    {stats && <ul className="sf-stats" aria-label="At a glance">{stats.map(([value, label]) => <li key={label}><strong>{value}</strong><span>{label}</span></li>)}</ul>}
+    {stats && <ul className="sf-stats" aria-label="At a glance">{stats.map(([value, label, onClick, active]) => <li key={label}>{onClick ? <button type="button" className={active ? 'is-active' : ''} aria-pressed={Boolean(active)} onClick={onClick}><strong>{value}</strong><span>{label}</span></button> : <><strong>{value}</strong><span>{label}</span></>}</li>)}</ul>}
   </div></section>;
 }
 
@@ -469,13 +467,13 @@ function ControlSelect({ icon, label, value, defaultValue, onChange, options }) 
     </button>
     {open && <div className="sf-menu" role="listbox" aria-label={label} ref={listRef} onKeyDown={onListKey}>
       <div className="sf-menu-head">{label}</div>
-      {options.map(([v, text]) => <button key={v} type="button" role="option" aria-selected={v === value} className={v === value ? 'is-active' : ''} onClick={() => choose(v)}><span>{text}</span>{v === value && <Icon name="check" />}</button>)}
+      {options.map(([v, text, count]) => <button key={v} type="button" role="option" aria-selected={v === value} className={v === value ? 'is-active' : ''} onClick={() => choose(v)}><span>{text}</span><span className="sf-menu-end">{count != null && <small>{count}</small>}{v === value && <Icon name="check" />}</span></button>)}
     </div>}
   </div>;
 }
 
-function FilterTabs({ label, items, active, onChange, countFor, allLabel = 'All', labelFor = item => item }) {
-  return <div className="sf-tabs" role="tablist" aria-label={label}>{items.map(item => <button key={item} type="button" role="tab" aria-selected={active === item} className={active === item ? 'active' : ''} onClick={() => onChange(item)}>{item === 'All' ? allLabel : labelFor(item)}<small>{countFor(item)}</small></button>)}</div>;
+function FilterTabs({ label, items, active, onChange, countFor, allLabel = 'All', labelFor = item => item, className = '' }) {
+  return <div className={`sf-tabs ${className}`} role="tablist" aria-label={label}>{items.map(item => <button key={item} type="button" role="tab" aria-selected={active === item} className={active === item ? 'active' : ''} onClick={() => onChange(item)}>{item === 'All' ? allLabel : labelFor(item)}<small>{countFor(item)}</small></button>)}</div>;
 }
 
 function StoreCard({ product, index }) {
@@ -487,46 +485,12 @@ function StoreCard({ product, index }) {
     <div className="sf-card-body">
       <h3><a href={href}>{product.title}</a></h3>
       <p>{product.description}</p>
-      {tags.length > 0 && <div className="sf-tags">{tags.map(tag => <span key={tag}>{tag}</span>)}</div>}
+      <div className="sf-tags">{tags.map(tag => <span key={tag}>{tag}</span>)}</div>
     </div>
-    <div className="sf-card-foot"><span className={`sf-price is-${pricing.kind}`}>{pricing.label}</span><div className="sf-card-actions"><ShareButton title={product.title} path={href} /><ProductAction product={product} /></div></div>
+    <CardFoot status={<span className={`sf-price is-${pricing.kind}`}>{pricing.label}</span>} action={<ProductAction product={product} />} share={<ShareButton title={product.title} path={href} />} />
   </motion.article>;
 }
 
-function Catalog() {
-  const [query, setQuery] = useSearch();
-  const [category, setCategory] = useState('All');
-  const [sort, setSort] = useState('featured');
-  const [priceFilter, setPriceFilter] = useState('all');
-  const { products } = useCatalog();
-  const hasPaid = useMemo(() => products.some(p => getPricing(p).kind === 'paid'), [products]);
-  const categories = useMemo(() => ['All', ...new Set(products.map(p => p.category))], [products]);
-  const countFor = value => (value === 'All' ? products.length : products.filter(p => p.category === value).length);
-  const filtered = useMemo(() => {
-    const list = products.filter(p => (category === 'All' || p.category === category) && (priceFilter === 'all' || getPricing(p).kind === priceFilter) && matchesQuery(p, query));
-    if (sort === 'az') return [...list].sort((a, b) => a.title.localeCompare(b.title));
-    if (sort === 'price-asc' || sort === 'price-desc') {
-      const value = p => (getPricing(p).kind === 'paid' ? p.price : getPricing(p).kind === 'free' ? 0 : Infinity);
-      return [...list].sort((a, b) => (sort === 'price-asc' ? value(a) - value(b) : value(b) - value(a)));
-    }
-    return [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
-  }, [products, query, category, sort, priceFilter]);
-  const hasFilters = Boolean(query.trim() || category !== 'All' || priceFilter !== 'all');
-  const clearFilters = () => { setQuery(''); setCategory('All'); setPriceFilter('all'); };
-  return <section id="catalog" className="sf-catalog" aria-label="Resource catalogue">
-    <div className="sf-bar"><div className="container sf-bar-inner">
-      <FilterTabs label="Resource categories" items={categories} active={category} onChange={setCategory} countFor={countFor} />
-      <div className="sf-controls">
-        {hasPaid && <ControlSelect icon="tag" label="Price" value={priceFilter} defaultValue="all" onChange={setPriceFilter} options={[['all', 'Any price'], ['free', 'Free'], ['paid', 'Paid']]} />}
-        <ControlSelect icon="sort" label="Sort" value={sort} defaultValue="featured" onChange={setSort} options={[['featured', 'Featured first'], ['az', 'A – Z'], ...(hasPaid ? [['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']] : [])]} />
-      </div>
-    </div></div>
-    <div className="container sf-catalog-body">
-      <div className="sf-results"><span>Showing <strong>{filtered.length}</strong> {filtered.length === 1 ? 'resource' : 'resources'}{query.trim() && <> for “<b>{query.trim()}</b>”</>}{category !== 'All' && <> in {category}</>}</span>{hasFilters && <button className="clear-filters" type="button" onClick={clearFilters}>Clear filters <Icon name="close" /></button>}</div>
-      {filtered.length ? <div className="sf-grid">{filtered.map((p, i) => <StoreCard key={p.slug} product={p} index={i} />)}</div> : <EmptyState text="No resources found." onClear={clearFilters} />}
-    </div>
-  </section>;
-}
 
 // Course card: same storefront card as resources and services.
 function CourseCard({ course, index = 0 }) {
@@ -541,86 +505,131 @@ function CourseCard({ course, index = 0 }) {
     <div className="sf-card-body">
       <h3><a href={href}>{course.title}</a></h3>
       <p>{course.description}</p>
-      {course.topics.length > 0 && <div className="sf-tags">{course.topics.slice(0, 2).map(topic => <span key={topic}>{topic}</span>)}</div>}
+      <div className="sf-tags">{course.topics.slice(0, 2).map(topic => <span key={topic}>{topic}</span>)}</div>
     </div>
-    <div className="sf-card-foot"><span className={`sf-price is-${pricing.kind}`}>{pricing.label}</span><div className="sf-card-actions"><ShareButton title={course.title} path={href} /><ProductAction product={course} /></div></div>
+    <CardFoot status={<span className={`sf-price is-${pricing.kind}`}>{pricing.label}</span>} action={<ProductAction product={course} />} share={<ShareButton title={course.title} path={href} />} />
   </motion.article>;
 }
 
+
+
+
+
+
+
+// ---------- Home: one page, four sections ----------
+const HUB_TABS = ['resources', 'courses', 'apps', 'services'];
+const HUB_LABEL = { resources: 'Resources', courses: 'Courses', apps: 'Apps', services: 'Services' };
+const SERVICE_ALIASES = { web: 'website-development', desktop: 'desktop-software', mobile: 'mobile-applications' };
+const tabFromPath = path => { const first = path.split('/').filter(Boolean)[0]; return HUB_TABS.includes(first) ? first : 'resources'; };
+function divisionFromPath(path, divisions) {
+  const [first, slug] = path.split('/').filter(Boolean);
+  if (first !== 'services' || !slug) return 'All';
+  return divisions.find(d => d.slug === (SERVICE_ALIASES[slug] || slug))?.id || 'All';
+}
 const LEVEL_ORDER = ['Beginner', 'Intermediate', 'Advanced'];
+const priceValue = item => { const kind = getPricing(item).kind; return kind === 'paid' ? item.price : kind === 'free' ? 0 : Infinity; };
+const nameOf = item => item.title || item.name || '';
 
-function CoursesPage() {
+function sortItems(list, sort) {
+  if (sort === 'az') return [...list].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  if (sort === 'price-asc') return [...list].sort((a, b) => priceValue(a) - priceValue(b));
+  if (sort === 'price-desc') return [...list].sort((a, b) => priceValue(b) - priceValue(a));
+  if (sort === 'featured') return [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+  return list;
+}
+
+function Home({ initialTab, initialDivision = 'All' }) {
   const [query, setQuery] = useSearch();
-  const { courses } = useCatalog();
-  const [level, setLevel] = useState('All');
-  const [sort, setSort] = useState('default');
-  const levels = useMemo(() => ['All', ...[...new Set(courses.map(c => c.level))].sort((a, b) => (LEVEL_ORDER.indexOf(a) + 1 || 99) - (LEVEL_ORDER.indexOf(b) + 1 || 99))], [courses]);
-  const hasPaid = useMemo(() => courses.some(c => getPricing(c).kind === 'paid'), [courses]);
-  const filtered = useMemo(() => {
-    const list = courses.filter(c => (level === 'All' || c.level === level) && matchesCourse(c, query));
-    if (sort === 'az') return [...list].sort((a, b) => a.title.localeCompare(b.title));
-    if (sort === 'price-asc' || sort === 'price-desc') {
-      const value = c => (getPricing(c).kind === 'paid' ? c.price : Infinity);
-      return [...list].sort((a, b) => (sort === 'price-asc' ? value(a) - value(b) : value(b) - value(a)));
-    }
-    return [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
-  }, [courses, level, query, sort]);
-  const countFor = item => (item === 'All' ? courses.length : courses.filter(c => c.level === item).length);
-  const hasFilters = Boolean(level !== 'All' || query.trim());
-  const clearFilters = () => { setLevel('All'); setQuery(''); };
-  return <PageShell title="Courses" description="Step-by-step courses on technology, AI and digital systems.">
-    <StoreHero eyebrow="Courses" title={<>Learn it, <em>step by step.</em></>} text="Structured courses on technology, AI and digital systems." stats={[[courses.length, 'Courses'], [levels.length - 1, 'Levels']]} />
-    <section className="sf-catalog" aria-label="Course catalogue">
-      <div className="sf-bar"><div className="container sf-bar-inner">
-        <FilterTabs label="Course levels" items={levels} active={level} onChange={setLevel} countFor={countFor} />
-        <div className="sf-controls"><ControlSelect icon="sort" label="Sort" value={sort} defaultValue="default" onChange={setSort} options={[['default', 'Recommended'], ['az', 'A – Z'], ...(hasPaid ? [['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']] : [])]} /></div>
-      </div></div>
-      <div className="container sf-catalog-body">
-        <div className="sf-results"><span>Showing <strong>{filtered.length}</strong> {filtered.length === 1 ? 'course' : 'courses'}{query.trim() && <> for “<b>{query.trim()}</b>”</>}{level !== 'All' && <> in {level}</>}</span>{hasFilters && <button className="clear-filters" type="button" onClick={clearFilters}>Clear filters <Icon name="close" /></button>}</div>
-        {filtered.length ? <div className="sf-grid">{filtered.map((c, i) => <CourseCard course={c} index={i} key={c.slug || c.title} />)}</div> : <EmptyState text="No courses found." onClear={clearFilters} />}
-      </div>
-    </section>
-  </PageShell>;
-}
+  const { products, courses, apps, services, divisions } = useCatalog();
+  const [tab, setTabState] = useState(() => initialTab || (window.location.hash === '#courses' ? 'courses' : tabFromPath(currentPath())));
+  const [filters, setFilters] = useState({ resources: 'All', courses: 'All', apps: 'All', services: initialDivision });
+  const [sorts, setSorts] = useState({ resources: 'featured', courses: 'featured', apps: 'default', services: 'default' });
+  const [price, setPrice] = useState('all');
+  const catalogRef = useRef(null);
 
-function AppsShelf() {
-  const { apps } = useCatalog();
-  return <section className="sf-shelf" id="apps-shelf"><div className="container">
-    <div className="store-section-head"><div><span className="eyebrow">Apps</span><h2>Useful apps, made usable.</h2></div><a className="text-link" href="/apps">See all apps <Icon name="arrow" /></a></div>
-    <div className="sf-apps-grid">{apps.slice(0, 4).map(item => <ApplicationCard key={item.id} application={item} />)}</div>
-  </div></section>;
-}
+  const sections = useMemo(() => {
+    const paid = list => list.some(item => getPricing(item).kind === 'paid');
+    const priceSorts = list => (paid(list) ? [['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']] : []);
+    return {
+      resources: { items: products, catOf: p => p.category, match: matchesQuery, filterLabel: 'Category', noun: ['resource', 'resources'], cats: [...new Set(products.map(p => p.category))], labelOf: c => c, hasPaid: paid(products), defaultSort: 'featured', sortOptions: [['featured', 'Featured first'], ['az', 'A – Z'], ...priceSorts(products)] },
+      courses: { items: courses, catOf: c => c.level, match: matchesCourse, filterLabel: 'Level', noun: ['course', 'courses'], cats: [...new Set(courses.map(c => c.level))].sort((a, b) => (LEVEL_ORDER.indexOf(a) + 1 || 99) - (LEVEL_ORDER.indexOf(b) + 1 || 99)), labelOf: c => c, defaultSort: 'featured', sortOptions: [['featured', 'Recommended'], ['az', 'A – Z'], ...priceSorts(courses)] },
+      apps: { items: apps, catOf: a => a.category, match: matchesApp, filterLabel: 'Category', noun: ['app', 'apps'], cats: [...new Set(apps.map(a => a.category))], labelOf: c => c, defaultSort: 'default', sortOptions: [['default', 'Recommended'], ['az', 'A – Z']] },
+      services: { items: services, catOf: s => s.division, match: matchesService, filterLabel: 'Category', noun: ['service', 'services'], cats: divisions.map(d => d.id), labelOf: divisionLabel, defaultSort: 'default', sortOptions: [['default', 'Recommended'], ['az', 'A – Z']] },
+    };
+  }, [products, courses, apps, services, divisions]);
 
-function ServicesBand() {
-  const { divisions } = useCatalog();
-  return <section className="sf-shelf sf-services"><div className="container">
-    <div className="store-section-head"><div><span className="eyebrow">Services</span><h2>Need something built?</h2></div><a className="text-link" href="/services">Explore services <Icon name="arrow" /></a></div>
-    <div className="sf-service-grid">{divisions.map((division, index) => <a href={`/services/${division.slug}`} className="sf-service" key={division.id}><span>0{index + 1}</span><h3>{division.name}</h3><p>{division.description}</p><Icon name="arrow" /></a>)}</div>
-  </div></section>;
-}
+  const urlFor = (t, f) => {
+    if (t === 'services' && f.services !== 'All') { const slug = divisions.find(d => d.id === f.services)?.slug; if (slug) return `/services/${slug}`; }
+    return t === 'resources' ? '/' : `/${t}`;
+  };
+  const setTab = next => {
+    if (next === tab) return;
+    setTabState(next);
+    window.history.pushState({}, '', urlFor(next, filters) + window.location.search);
+    const el = catalogRef.current;
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const setFilter = value => {
+    const next = { ...filters, [tab]: value };
+    setFilters(next);
+    window.history.replaceState({}, '', urlFor(tab, next) + window.location.search);
+  };
 
-function Home() {
-  const { products, apps } = useCatalog();
   useEffect(() => {
+    const onPop = () => {
+      const path = currentPath();
+      setTabState(tabFromPath(path));
+      if (tabFromPath(path) === 'services') setFilters(f => ({ ...f, services: divisionFromPath(path, getCatalog().divisions) }));
+    };
+    window.addEventListener('popstate', onPop);
     const path = currentPath();
-    let hash = window.location.hash;
-    if (!hash && path === '/resources') hash = '#catalog';
-    if (hash === '#courses') { window.location.replace('/courses'); return undefined; } // old links
-    if (!hash && searchStore.q) hash = '#catalog';
-    if (path !== '/' || hash !== window.location.hash) window.history.replaceState({}, '', `/${window.location.search}${hash}`);
-    if (hash) { const timer = window.setTimeout(() => scrollToId(hash.slice(1)), 60); return () => window.clearTimeout(timer); }
-    return undefined;
-  }, []);
+    const hash = window.location.hash;
+    if (path === '/resources' || hash === '#courses') window.history.replaceState({}, '', urlFor(tab, filters) + window.location.search);
+    let timer;
+    if (hash === '#catalog' || (searchStore.q && path === '/')) timer = window.setTimeout(() => catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    return () => { window.removeEventListener('popstate', onPop); window.clearTimeout(timer); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { document.title = tab === 'resources' ? 'Yusuf Aiman Hub | Technology Ebooks, Infographics & Cheat Sheets' : `${HUB_LABEL[tab]} | Yusuf Aiman Hub`; }, [tab]);
+
+  const sec = sections[tab];
+  const filter = filters[tab];
+  const sort = sorts[tab];
+  const matching = sec.items.filter(item => sec.match(item, query) && (tab !== 'resources' || price === 'all' || getPricing(item).kind === price));
+  const list = sortItems(matching.filter(item => filter === 'All' || sec.catOf(item) === filter), sort);
+  const countFor = t => sections[t].items.filter(item => sections[t].match(item, query)).length;
+  const hasFilters = Boolean(query.trim() || filter !== 'All' || (tab === 'resources' && price !== 'all'));
+  const clearFilters = () => { setQuery(''); setFilter('All'); setPrice('all'); };
+  const noun = list.length === 1 ? sec.noun[0] : sec.noun[1];
+
+  const controls = <div className="sf-controls">
+    <ControlSelect icon="grid" label={sec.filterLabel} value={filter} defaultValue="All" onChange={setFilter} options={[['All', `All ${sec.noun[1]}`, matching.length], ...sec.cats.map(c => [c, sec.labelOf(c), matching.filter(item => sec.catOf(item) === c).length])]} />
+    {tab === 'resources' && sec.hasPaid && <ControlSelect icon="tag" label="Price" value={price} defaultValue="all" onChange={setPrice} options={[['all', 'Any price'], ['free', 'Free'], ['paid', 'Paid']]} />}
+    <ControlSelect icon="sort" label="Sort" value={sort} defaultValue={sec.defaultSort} onChange={value => setSorts({ ...sorts, [tab]: value })} options={sec.sortOptions} />
+  </div>;
+
+  const grid = tab === 'apps'
+    ? <div className="sf-grid">{list.map((app, i) => <ApplicationCard key={app.id} application={app} index={i} />)}</div>
+    : <div className="sf-grid">{list.map((item, i) => tab === 'resources' ? <StoreCard key={item.slug} product={item} index={i} /> : tab === 'courses' ? <CourseCard key={item.slug || item.title} course={item} index={i} /> : <ServiceCard key={item.code} item={item} index={i} />)}</div>;
+
   return <PageShell title="Yusuf Aiman Hub | Technology Ebooks, Infographics & Cheat Sheets" description="Find ebooks, infographics, cheat sheets, courses, apps and services that make technology, software and IT easier to understand.">
     <div className="storefront-home">
-      <StoreHero eyebrow="Resource hub" title={<>Technology, <em>made simple.</em></>} text="Ebooks, infographics and cheat sheets in one place." stats={[[products.length, 'Resources'], [new Set(products.map(p => p.category)).size, 'Formats'], [apps.length, 'Apps']]} />
-      <Catalog />
-      <AppsShelf />
-      <ServicesBand />
+      <StoreHero eyebrow="Yusuf Aiman Hub" title={<>Technology, <em>made simple.</em></>} text="Resources, courses, apps and services in one place." stats={HUB_TABS.map(t => [sections[t].items.length, HUB_LABEL[t], () => setTab(t), t === tab])} />
+      <section id="catalog" className="sf-catalog" aria-label={`${HUB_LABEL[tab]} catalogue`} ref={catalogRef}>
+        <div className="sf-bar"><div className="container sf-bar-inner">
+          <FilterTabs className="hub-tabs" label="Sections" items={HUB_TABS} active={tab} onChange={setTab} countFor={countFor} labelFor={t => HUB_LABEL[t]} />
+          <div className="hub-bar-controls">{controls}</div>
+        </div></div>
+        <div className="container sf-catalog-body">
+          <div className="sf-results"><span>Showing <strong>{list.length}</strong> {noun}{query.trim() && <> for “<b>{query.trim()}</b>”</>}{filter !== 'All' && <> in {sec.labelOf(filter)}</>}</span>{hasFilters && <button className="clear-filters" type="button" onClick={clearFilters}>Clear <Icon name="close" /></button>}<div className="hub-inline-controls">{controls}</div></div>
+          {list.length ? grid : <EmptyState text={`No ${sec.noun[1]} found.`} onClear={clearFilters} />}
+        </div>
+      </section>
+      {tab === 'services' && <ServiceCTA serviceName="a digital project" />}
     </div>
   </PageShell>;
 }
-
 
 function PageIntro({ eyebrow, title, text, actions }) { return <section className="page-intro"><div className="container page-intro-inner"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{text}</p>{actions && <div className="page-intro-actions">{actions}</div>}</div></section>; }
 function EmptyState({ text, onClear }) { return <div className="empty-state"><Icon name="search" /><h3>{text}</h3><p>Try another keyword or clear your filters.</p>{onClear && <button className="empty-clear" type="button" onClick={onClear}>Clear filters <Icon name="close" /></button>}</div>; }
@@ -631,7 +640,7 @@ function ProductDetail({ product }) {
   return <PageShell title={product.title}>
     <section className="detail-hero">
       <div className="container">
-        <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/#catalog">Resources</a><span>›</span><span>{product.category}</span><span>›</span><strong>{product.title}</strong></nav>
+        <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/resources">Resources</a><span>›</span><span>{product.category}</span><span>›</span><strong>{product.title}</strong></nav>
         <div className="detail-grid"><div><span className="eyebrow">{product.category} / {product.type}</span><h1>{product.title}</h1><p className="detail-lede">{product.description} Written in clear language with visuals that make complex ideas easier to understand.</p><CardTags product={product} className="detail-tags" /><div className="detail-buy"><span className={`detail-price is-${pricing.kind}`}>{pricing.label}</span><ProductAction product={product} /><ShareButton title={product.title} path={`/resources/${product.slug}`} label /></div></div><ProductVisual product={product} large /></div>
       </div>
     </section>
@@ -672,40 +681,13 @@ function AppDetail({ application }) {
         <div className="detail-grid"><div><span className="eyebrow">App / {application.category}</span><h1>{application.name}</h1><p className="detail-lede">{application.description}</p><div className="detail-buy"><span className={`detail-price ${available ? 'is-free' : 'is-soon'}`}>{available ? 'Available' : 'Coming soon'}</span><AppAction application={application} /><ShareButton title={application.name} path={appPath(application)} label /></div></div><div className="app-detail-visual"><div className="application-logo-frame"><img src={application.logo} alt={`${application.name} logo`} /></div></div></div>
       </div>
     </section>
-    {related.length > 0 && <section className="section related-services-section"><div className="container"><SectionHeading eyebrow={`More in ${application.category}`} title="Similar apps." action={<a className="text-link" href="/apps">All apps <Icon name="arrow" /></a>} /><div className="applications-grid">{related.map(app => <ApplicationCard key={app.id} application={app} />)}</div></div></section>}
+    {related.length > 0 && <section className="section related-services-section"><div className="container"><SectionHeading eyebrow={`More in ${application.category}`} title="Similar apps." action={<a className="text-link" href="/apps">All apps <Icon name="arrow" /></a>} /><div className="sf-grid">{related.map((app, i) => <ApplicationCard key={app.id} application={app} index={i} />)}</div></div></section>}
   </PageShell>;
 }
 
 function InfoCard({ number, title, text }) { return <div className="info-card"><span className="info-number">{number}</span><h3>{title}</h3><p>{text}</p></div>; }
 
 
-function AppsPage() {
-  const [query, setQuery] = useSearch();
-  const { apps: applications } = useCatalog();
-  const applicationCategories = useMemo(() => ['All', ...new Set(applications.map(app => app.category))], [applications]);
-  const [category, setCategory] = useState('All');
-  const [sort, setSort] = useState('default');
-  const filtered = useMemo(() => {
-    const list = applications.filter(app => (category === 'All' || app.category === category) && matchesApp(app, query));
-    return sort === 'az' ? [...list].sort((a, b) => a.name.localeCompare(b.name)) : list;
-  }, [applications, category, query, sort]);
-  const countFor = item => (item === 'All' ? applications.length : applications.filter(app => app.category === item).length);
-  const hasFilters = Boolean(category !== 'All' || query.trim());
-  const clearFilters = () => { setCategory('All'); setQuery(''); };
-  return <PageShell title="Apps" description="Simple apps for everyday work, learning and creativity.">
-    <StoreHero eyebrow="Apps" title={<>Useful ideas, <em>made usable.</em></>} text="Simple apps for everyday tasks." stats={[[applications.length, 'Apps'], [applicationCategories.length - 1, 'Categories']]} />
-    <section className="sf-catalog" aria-label="App catalogue">
-      <div className="sf-bar"><div className="container sf-bar-inner">
-        <FilterTabs label="App categories" items={applicationCategories} active={category} onChange={setCategory} countFor={countFor} />
-        <div className="sf-controls"><ControlSelect icon="sort" label="Sort" value={sort} defaultValue="default" onChange={setSort} options={[['default', 'Recommended'], ['az', 'A – Z']]} /></div>
-      </div></div>
-      <div className="container sf-catalog-body">
-        <div className="sf-results"><span>Showing <strong>{filtered.length}</strong> {filtered.length === 1 ? 'app' : 'apps'}{query.trim() && <> for “<b>{query.trim()}</b>”</>}{category !== 'All' && <> in {category}</>}</span>{hasFilters && <button className="clear-filters" type="button" onClick={clearFilters}>Clear filters <Icon name="close" /></button>}</div>
-        {filtered.length ? <div className="applications-grid">{filtered.map(app => <ApplicationCard key={app.id} application={app} />)}</div> : <EmptyState text="No apps found." onClear={clearFilters} />}
-      </div>
-    </section>
-  </PageShell>;
-}
 
 function SearchSection({ label, count, href, linkLabel, children }) {
   if (!count) return null;
@@ -722,8 +704,8 @@ function SearchPage() {
     <StoreHero eyebrow="Search" title={q ? <>Results for <em>“{q}”</em></> : <>Search <em>everything.</em></>} text={q ? `${results.total} ${results.total === 1 ? 'result' : 'results'} across resources, apps, courses and services.` : 'Type in the search bar above.'} />
     <div className="container sf-search-body">
       {q && !results.total && <EmptyState text={`Nothing matches “${q}”.`} onClear={() => setQuery('')} />}
-      <SearchSection label="Resources" count={results.resources.length} href="/#catalog" linkLabel="All resources"><div className="sf-grid">{results.resources.map((p, i) => <StoreCard key={p.slug} product={p} index={i} />)}</div></SearchSection>
-      <SearchSection label="Apps" count={results.apps.length} href="/apps" linkLabel="All apps"><div className="applications-grid">{results.apps.map(app => <ApplicationCard key={app.id} application={app} />)}</div></SearchSection>
+      <SearchSection label="Resources" count={results.resources.length} href="/resources" linkLabel="All resources"><div className="sf-grid">{results.resources.map((p, i) => <StoreCard key={p.slug} product={p} index={i} />)}</div></SearchSection>
+      <SearchSection label="Apps" count={results.apps.length} href="/apps" linkLabel="All apps"><div className="sf-grid">{results.apps.map((app, i) => <ApplicationCard key={app.id} application={app} index={i} />)}</div></SearchSection>
       <SearchSection label="Courses" count={results.courses.length} href="/courses" linkLabel="All courses"><div className="sf-grid">{results.courses.map((c, i) => <CourseCard course={c} index={i} key={c.slug || c.title} />)}</div></SearchSection>
       <SearchSection label="Services" count={results.services.length} href="/services" linkLabel="All services"><div className="sf-grid">{results.services.map((item, i) => <ServiceCard item={item} index={i} key={item.code} />)}</div></SearchSection>
     </div>
@@ -740,8 +722,8 @@ function ServiceCard({ item, index = 0 }) {
   const href = servicePath(item);
   return <motion.article className="sf-card svc-card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: Math.min(index, 8) * 0.03 }}>
     <a className={`svc-card-media ${item.coverImage ? 'has-cover' : ''}`} href={href} tabIndex={-1} aria-hidden="true">{item.coverImage ? <img src={item.coverImage} alt="" loading="lazy" decoding="async" /> : <span className="svc-code">{item.code}</span>}<span className="sf-badge">{divisionLabel(item.division)}</span>{item.featured && <span className="sf-flag">Featured</span>}</a>
-    <div className="sf-card-body"><h3><a href={href}>{item.name}</a></h3><p>{item.shortDescription}</p></div>
-    <div className="sf-card-foot">{item.priceFrom > 0 ? <span className="sf-price is-paid">From {formatPrice(item.priceFrom, item.currency)}</span> : <span className="sf-price is-soon">By quote</span>}<div className="sf-card-actions"><ShareButton title={item.name} path={href} /><a className="button button-primary" href={href}>Details <Icon name="arrow" /></a></div></div>
+    <div className="sf-card-body"><h3><a href={href}>{item.name}</a></h3><p>{item.shortDescription}</p><div className="sf-tags"><span>{item.code}</span></div></div>
+    <CardFoot status={item.priceFrom > 0 ? <span className="sf-price is-paid">From {formatPrice(item.priceFrom, item.currency)}</span> : <span className="sf-price is-soon">By quote</span>} action={<a className="button button-primary" href={href}>Details <Icon name="arrow" /></a>} share={<ShareButton title={item.name} path={href} />} />
   </motion.article>;
 }
 
@@ -753,40 +735,6 @@ function ServiceCTA({ serviceName }) {
   return <section className="service-final-cta"><div className="container service-final-cta-inner"><div><span className="eyebrow eyebrow-light">Start with a clear conversation</span><h2>Have a project in mind?</h2><p>Tell us what you are trying to build. We will discuss your requirements and identify a suitable approach.</p></div><div className="service-final-actions"><WhatsAppButton serviceName={serviceName}>Discuss Your Project on WhatsApp</WhatsAppButton></div></div></section>;
 }
 
-function ServicesPage({ initialDivision = 'All' }) {
-  const [query, setQuery] = useSearch();
-  const { services: serviceCatalog, divisions: serviceDivisions } = useCatalog();
-  const [division, setDivisionState] = useState(initialDivision);
-  const [sort, setSort] = useState('default');
-  const tabs = useMemo(() => ['All', ...serviceDivisions.map(d => d.id)], [serviceDivisions]);
-  const countFor = id => (id === 'All' ? serviceCatalog.length : serviceCatalog.filter(item => item.division === id).length);
-  // Keep the URL in step with the tab so /services/<division> stays shareable.
-  const setDivision = id => {
-    setDivisionState(id);
-    const slug = serviceDivisions.find(d => d.id === id)?.slug;
-    window.history.replaceState({}, '', `${slug ? `/services/${slug}` : '/services'}${window.location.search}`);
-  };
-  const filtered = useMemo(() => {
-    const list = serviceCatalog.filter(item => (division === 'All' || item.division === division) && matchesService(item, query));
-    return sort === 'az' ? [...list].sort((a, b) => a.name.localeCompare(b.name)) : list;
-  }, [serviceCatalog, division, query, sort]);
-  const hasFilters = Boolean(division !== 'All' || query.trim());
-  const clearFilters = () => { setDivision('All'); setQuery(''); };
-  return <PageShell title="Services" description="Websites, web apps, desktop software and mobile apps, built to scope.">
-    <StoreHero eyebrow="Services" title={<>Build something <em>that works.</em></>} text="Websites, apps and software, built to scope." stats={[[serviceCatalog.length, 'Services'], [serviceDivisions.length, 'Categories']]} />
-    <section className="sf-catalog" aria-label="Service catalogue">
-      <div className="sf-bar"><div className="container sf-bar-inner">
-        <FilterTabs label="Service categories" items={tabs} active={division} onChange={setDivision} countFor={countFor} labelFor={divisionLabel} />
-        <div className="sf-controls"><ControlSelect icon="sort" label="Sort" value={sort} defaultValue="default" onChange={setSort} options={[['default', 'Recommended'], ['az', 'A – Z']]} /></div>
-      </div></div>
-      <div className="container sf-catalog-body">
-        <div className="sf-results"><span>Showing <strong>{filtered.length}</strong> {filtered.length === 1 ? 'service' : 'services'}{query.trim() && <> for “<b>{query.trim()}</b>”</>}{division !== 'All' && <> in {divisionLabel(division)}</>}</span>{hasFilters && <button className="clear-filters" type="button" onClick={clearFilters}>Clear filters <Icon name="close" /></button>}</div>
-        {filtered.length ? <div className="sf-grid">{filtered.map((item, i) => <ServiceCard item={item} index={i} key={item.code} />)}</div> : <EmptyState text="No services found." onClear={clearFilters} />}
-      </div>
-    </section>
-    <ServiceCTA serviceName="a digital project" />
-  </PageShell>;
-}
 
 function ServiceDetailPage({ item, division }) {
   const { services } = useCatalog();
@@ -831,7 +779,7 @@ function CourseRoute({ slug }) {
   if (course) return <CourseDetail course={course} />;
   if (!settled) return <LoadingPage label="Loading course" />;
   window.history.replaceState({}, '', '/courses');
-  return <CoursesPage />;
+  return <Home initialTab="courses" />;
 }
 
 function AppRoute({ slug }) {
@@ -840,7 +788,7 @@ function AppRoute({ slug }) {
   if (application) return <AppDetail application={application} />;
   if (!settled) return <LoadingPage label="Loading app" />;
   window.history.replaceState({}, '', '/apps');
-  return <AppsPage />;
+  return <Home initialTab="apps" />;
 }
 
 // A service added in the admin may not be in the offline copy yet: wait for the live catalog first.
@@ -849,34 +797,33 @@ function ServiceRoute({ division, slug }) {
   const item = services.find(service => service.division === division.id && service.slug === slug);
   if (item) return <ServiceDetailPage item={item} division={division} />;
   if (!settled) return <PageShell title="Loading"><section className="section"><div className="container sf-loading" aria-busy="true"><span className="eyebrow">Loading service</span></div></section></PageShell>;
-  return <ServicesPage initialDivision={division.id} />;
+  return <Home initialTab="services" initialDivision={division.id} />;
 }
 
 function ServicesRoute({ divisionSlug, slug }) {
   const { divisions, settled } = useCatalog();
-  const aliases = { web: 'website-development', desktop: 'desktop-software', mobile: 'mobile-applications' };
-  const division = divisions.find(entry => entry.slug === (aliases[divisionSlug] || divisionSlug));
-  if (!division) return settled ? <ServicesPage /> : <PageShell title="Loading"><section className="section"><div className="container sf-loading" aria-busy="true"><span className="eyebrow">Loading services</span></div></section></PageShell>;
-  if (!slug) return <ServicesPage key={division.id} initialDivision={division.id} />;
+  const division = divisions.find(entry => entry.slug === (SERVICE_ALIASES[divisionSlug] || divisionSlug));
+  if (!division) return settled ? <Home initialTab="services" /> : <PageShell title="Loading"><section className="section"><div className="container sf-loading" aria-busy="true"><span className="eyebrow">Loading services</span></div></section></PageShell>;
+  if (!slug) return <Home initialTab="services" initialDivision={division.id} />;
   return <ServiceRoute division={division} slug={slug} />;
 }
 
 function App() {
   const path = window.location.pathname.replace(/\/$/, '') || '/';
   const segments = path.split('/').filter(Boolean);
-  if (segments[0] === 'admin') return <React.Suspense fallback={null}><AdminApp /></React.Suspense>;
+  if (segments[0] === 'admin') { window.location.replace(ADMIN_URL + path.slice('/admin'.length)); return null; }
   if (path === '/') return <Home />;
   if (path === '/resources') return <Home />;
   if (path.startsWith('/resources/')) return <ResourceRoute slug={path.split('/')[2]} />;
   if (path === '/products') return <LegacyProductsRedirect />;
   if (path.startsWith('/products/')) return <LegacyProductsRedirect slug={path.split('/')[2]} />;
-  if (path === '/courses') return <CoursesPage />;
+  if (path === '/courses') return <Home initialTab="courses" />;
   if (segments[0] === 'courses' && segments[1]) return <CourseRoute slug={decodeURIComponent(segments[1])} />;
-  if (path === '/apps') return <AppsPage />;
+  if (path === '/apps') return <Home initialTab="apps" />;
   if (segments[0] === 'apps' && segments[1]) return <AppRoute slug={decodeURIComponent(segments[1])} />;
   if (path === '/search') return <SearchPage />;
   if (segments[0] === 'services') {
-    if (segments.length === 1) return <ServicesPage />;
+    if (segments.length === 1) return <Home initialTab="services" />;
     return <ServicesRoute divisionSlug={segments[1]} slug={segments[2]} />;
   }
   if (path === '/about') { window.history.replaceState({}, '', '/'); return <Home />; }

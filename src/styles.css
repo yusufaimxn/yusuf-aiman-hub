@@ -626,3 +626,68 @@ kbd { display:grid; place-items:center; min-width:24px; height:24px; padding:0 6
   :root[data-header='hidden'] .sf-bar { top:0; }
   :root[data-header='hidden'] .main-nav { display:none; }
 }
+
+/* Home hub: four sections on one page */
+.header-portfolio { display:inline-flex; align-items:center; gap:5px; height:38px; padding:0 14px; border:1px solid var(--line); border-radius:var(--r-pill); background:var(--surface); color:var(--fg); font-size:13px; font-weight:600; white-space:nowrap; transition:border-color var(--t-fast) ease; }
+.header-portfolio:hover { border-color:var(--fg); }
+.header-portfolio .icon { width:13px; height:13px; transition:transform var(--t-fast) ease; }
+.header-portfolio:hover .icon { transform:translate(1px,-1px); }
+.sf-stats li { padding:0; }
+.sf-stats li > strong, .sf-stats li > span { padding:0 18px; }
+.sf-stats li > strong { padding-top:14px; }
+.sf-stats li > span { display:block; padding-bottom:14px; }
+.sf-stats button { display:block; width:100%; padding:14px 18px; border:0; background:none; color:inherit; text-align:left; cursor:pointer; transition:background var(--t-fast) ease; }
+.sf-stats button:hover { background:var(--muted-bg); }
+.sf-stats button.is-active { background:var(--inv-bg); }
+.sf-stats button.is-active strong, .sf-stats button.is-active span { color:var(--inv-fg); }
+.sf-stats button.is-active span { opacity:.7; }
+.sf-stats button:focus-visible { outline:2px solid var(--fg); outline-offset:-2px; }
+.sf-menu-end { display:inline-flex; align-items:center; gap:8px; }
+.sf-menu-end small { color:var(--fg-3); font-family:var(--font-mono); font-size:11px; }
+.hub-tabs button { font-weight:600; }
+.hub-inline-controls { display:none; }
+@media (max-width:560px) {
+  .sf-bar .hub-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; padding:10px 0; -webkit-mask-image:none; mask-image:none; }
+  .sf-bar .hub-tabs button { justify-content:center; min-width:0; padding:0 4px; font-size:12.5px; }
+  .sf-bar .hub-tabs small { display:none; }
+  .hub-bar-controls { display:none; }
+  .sf-results { flex-wrap:wrap; row-gap:6px; }
+  .hub-inline-controls { display:block; margin-left:auto; }
+  .header-portfolio { height:36px; padding:0 12px; font-size:12px; }
+}
+.hub-inline-controls .sf-menu { font-family:var(--font-sans); letter-spacing:normal; text-transform:none; }
+.hub-inline-controls .sf-menu-head { font-family:var(--font-mono); text-transform:uppercase; }
+
+/* One card shape everywhere: same media ratio, same text heights, status above a full-width action + share. */
+.sf-card-media, .svc-card-media { aspect-ratio:4/3; }
+.app-card-media { display:grid; place-items:center; background:var(--bg-subtle); }
+.app-card-media .application-logo-frame { width:96px; height:96px; border-radius:24px; transition:transform var(--t-med) var(--ease); }
+.app-card-media .application-logo-frame img { width:60px; height:60px; object-fit:contain; }
+.app-card:hover .app-card-media .application-logo-frame { transform:scale(1.05); }
+.sf-card-body { padding:16px 16px 0; }
+.sf-card-body h3 { min-height:calc(1.3em * 2); }
+.sf-card-body p { min-height:calc(1.5em * 2); }
+.sf-tags { min-height:22px; flex-wrap:nowrap; overflow:hidden; }
+.sf-tags span { flex:none; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sf-card-foot { flex-direction:column; align-items:stretch; justify-content:flex-end; gap:10px; padding:14px 16px 16px; }
+.sf-card-status { display:flex; align-items:center; min-height:20px; }
+.sf-card-foot .sf-card-actions { display:flex; align-items:center; gap:8px; }
+.sf-card-foot .sf-card-actions .button { flex:1; min-width:0; min-height:38px; padding:0 14px; font-size:12px; }
+.sf-card-foot .sf-card-actions .share-button { flex:none; order:0; width:38px; height:38px; }
+@media (max-width:560px) {
+  .app-card-media .application-logo-frame { width:64px; height:64px; border-radius:18px; }
+  .app-card-media .application-logo-frame img { width:40px; height:40px; }
+  .sf-card-body { padding:12px 12px 0; }
+  .sf-card-foot { gap:8px; padding:10px 12px 12px; }
+  .sf-card-foot .sf-card-actions { gap:6px; }
+  .sf-card-foot .sf-card-actions .button { min-height:34px; padding:0 10px; font-size:11px; }
+  .sf-card-foot .sf-card-actions .share-button { width:34px; height:34px; }
+}
+
+/* Desktop header: search sits in the true centre, whatever the widths of the logo and the buttons. */
+@media (min-width:901px) {
+  .header-inner { display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,540px) minmax(0,1fr); }
+  .header-inner .brand { justify-self:start; }
+  .header-inner .header-search { width:100%; max-width:none; }
+  .header-inner .header-actions { justify-self:end; margin-left:0; }
+}

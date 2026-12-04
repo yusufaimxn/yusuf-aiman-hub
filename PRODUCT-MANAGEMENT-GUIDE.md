@@ -2,10 +2,10 @@
 
 ## Cara utama: Admin dashboard
 
-Resources, courses, apps dan services diurus melalui **`/admin`** (contoh `https://<domain>/admin`). Data disimpan dalam Supabase (table `products`, `courses`, `apps` dan `services`), dan perubahan keluar di website serta-merta tanpa perlu deploy.
+Resources, courses, apps dan services diurus melalui app admin di **`https://admin.yusufaiman.me`** (folder `ADMIN-YUSUF-AIMAN`). Link lama `/admin` di hub akan redirect ke sana. Admin yang sama juga urus projects, skills dan updates untuk portfolio (pilih **Portfolio** di bahagian atas). Data disimpan dalam Supabase (table `products`, `courses`, `apps` dan `services`), dan perubahan keluar di website serta-merta tanpa perlu deploy.
 
 1. Log masuk dengan akaun admin.
-2. Pilih tab **Resources** atau **Courses**, kemudian tekan **New resource** / **New course**.
+2. Pastikan **Hub** dipilih, kemudian pilih tab **Resources** atau **Courses**, kemudian tekan **New resource** / **New course**.
 3. Isi tajuk (slug dijana automatik), penerangan, kategori, tags dan upload cover.
 4. Pilih **Availability**:
    - **Free download**: upload fail PDF/PNG. Pembeli terus boleh download.
@@ -18,8 +18,8 @@ Fail produk berbayar **tidak** diupload ke admin. Simpan di platform checkout su
 ### Apps dan services
 
 - **Apps**: nama, penerangan, kategori dan ikon. Pilih **Available** dan isi link app (web app dibuka dalam tab baru; link berakhir .apk, .exe, .dmg atau .zip akan dimuat turun).
-- **Services**: pilih kategori (Website, Web app, Desktop, Mobile). Kod (contoh MOB-13) dicadangkan automatik. Isi senarai di page service dengan satu item setiap baris. Harga permulaan adalah pilihan: jika kosong, card tunjuk "By quote".
-- Kategori services (4 division) masih tetap dalam `src/data/services/divisions.js`.
+- **Services**: pilih atau cipta kategori (contoh Websites, Web apps, Desktop, Mobile). Kod (contoh MOB-13) dicadangkan automatik. Isi senarai di page service dengan satu item setiap baris. Harga permulaan adalah pilihan: jika kosong, card tunjuk "By quote".
+- Kategori services kini disimpan dalam database (table `service_divisions`). Pilih kategori sedia ada atau taip nama baru dan tekan **Create** dalam dropdown Category; ia terus jadi tab baru di website.
 
 ### Tambah admin lain
 
@@ -35,7 +35,7 @@ insert into public.admin_users (user_id) select id from auth.users where email =
 
 ## Fallback statik
 
-Fail dalam `src/data/catalog/` kini hanya **salinan backup**. Website guna salinan ini jika Supabase tidak dapat dihubungi (contohnya projek free di-pause). Untuk kemas kini salinan backup dan seed: kemas kini fail data, jalankan `node scripts/generate-seed.mjs`, kemudian commit.
+Fail dalam `src/data/catalog/` kini hanya **salinan backup**. Website guna salinan ini jika Supabase tidak dapat dihubungi (contohnya projek free di-pause). Untuk kemas kini salinan backup dan seed: kemas kini fail data, jalankan `node scripts/generate-seed.mjs` (ia tulis ke `../ADMIN-YUSUF-AIMAN/supabase/seed.sql`), kemudian commit kedua-dua repo.
 
 Bahagian di bawah menerangkan cara lama (edit fail secara manual).
 

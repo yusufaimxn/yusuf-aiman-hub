@@ -6,15 +6,16 @@
       "destination": "/index.html"
     }
   ],
-  "headers": [
+  "redirects": [
     {
-      "source": "/admin(.*)",
-      "headers": [
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
-        }
-      ]
+      "source": "/admin",
+      "destination": "https://admin.yusufaiman.me",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "https://admin.yusufaiman.me/:path*",
+      "permanent": false
     }
   ]
 }

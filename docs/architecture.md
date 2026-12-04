@@ -1,0 +1,132 @@
+# Architecture
+
+## Stack
+
+| Layer | Choice | Notes |
+| --- | --- | --- |
+| UI | React (`latest`), one entry file `src/main.jsx` | No framework router; see Routing |
+| Build | Vite (rolldown) | `npm run build` writes `dist/` |
+| Styling | Plain CSS, tokens in `src/styles.css` | The admin app keeps a copy for its previews |
+| Motion | `motion/react` | Card entrances only |
+| Data | Supabase via `@supabase/supabase-js` | Postgres and Storage (read-only here; writes happen in the admin app) |
+| Hosting | Vercel | SPA rewrite plus redirects from `/admin` (`vercel.json`) |
+
+## File map
+
+```
+index.html                 Meta tags, theme bootstrap script, #root
+vercel.json                SPA rewrite (/(.*) -> /index.html), redirects /admin(/*) -> admin.yusufaiman.me
+src/
+  main.jsx                 Public site: router, pages, cards, header, share, search
+  styles.css               Design tokens + all public styles
+  ui/shared.jsx            Icon set, ThemeToggle, formatPrice, getPricing
+  lib/supabase.js          Supabase client, or null when env vars are missing
+  lib/catalog.js           Catalog store (live data + offline fallback), row mappers
+  data/catalog/*.js        Bundled fallback: products, courses, applications
+  data/services/*.js       Bundled fallback: services, divisions (service categories)
+scripts/generate-seed.mjs  Builds ../ADMIN-YUSUF-AIMAN/supabase/seed.sql from src/data
+public/                    logo.png, app icons, free resource covers and PDFs
+```
+
+## Routing
+
+`App()` in `src/main.jsx` reads `window.location.pathname` once per page load. Links between pages are normal `<a href>` full loads. The exception is the home page: it changes the URL with `history.pushState` and `replaceState` when you switch sections or filters, and listens to `popstate` so Back and Forward work.
+
+| Path | Renders |
+| --- | --- |
+| `/`, `/resources` | Home, Resources section (`/resources` is rewritten to `/`) |
+| `/courses`, `/apps`, `/services` | Home, that section |
+| `/services/:division` | Home, Services section filtered to that category |
+| `/resources/:slug` | Resource detail |
+| `/courses/:slug` | Course detail |
+| `/apps/:slug` | App detail |
+| `/services/:division/:slug` | Service detail |
+| `/search?q=` | Search results across all four sections |
+| `/contact`, `/faq`, `/privacy-policy`, `/terms` | Static pages |
+| `/products`, `/products/:slug` | Legacy, redirects to `/resources…` |
+| `/#courses`, `/#catalog`, `/about` | Legacy, mapped to the courses section, the catalog, or home |
+| `/admin`, `/admin/*` | Redirect to `https://admin.yusufaiman.me` (see [admin.md](admin.md)) |
+| anything else | Home |
+
+Detail routes wait for the live catalog (`settled`) before giving up. This lets an item added in the admin that is not yet in the offline copy still open. If the item is truly missing, the route falls back to its section on the home page.
+
+Old service category slugs are aliased in `SERVICE_ALIASES`: `web`, `desktop` and `mobile`.
+
+## Data flow
+
+```
+          ┌────────────── first paint ──────────────┐
+page load │ localStorage "yusuf-catalog-v3"         │  ← last good live copy
+          │   or bundled src/data/** fallback       │  ← if no cache yet
+          └────────────────────┬────────────────────┘
+                               │ refreshCatalog()
+                               ▼
+            Supabase REST (publishable key, RLS: published rows only)
+            products · courses · apps · services (status = published)
+            service_divisions (all)
+                               │ success → map rows → save cache → emit
+                               │ failure → keep current copy, settled = true
+                               ▼
+                 useCatalog() (useSyncExternalStore) → every page re-renders
+```
+
+- **Row mappers** convert database columns to the shapes the UI uses, and are copied into the admin app (`src/lib/mappers.js`) for its previews:
+  - `productFromRow`, `courseFromRow`, `appFromRow`, `serviceFromRow`, `divisionFromRow`.
+  - Example: `cover_url` becomes `coverImage`. For apps, `availability` becomes `status` and `app_url` becomes `downloadUrl`.
+- **`getCatalog()`** reads the same state outside React, for helpers such as `servicePath()` and `divisionLabel()`.
+- **Offline behaviour**: the site renders without Supabase. If the env vars are missing, or the free project is paused, visitors see the bundled fallback.
+
+## Main building blocks in `src/main.jsx`
+
+| Area | Pieces |
+| --- | --- |
+| Shell | `PageShell` (title, meta description, scroll to top), `Header`, `Footer`, `ShareDialog` |
+| Header behaviour | `useMobileHeader`, `HeaderSearch`, `searchStore` / `useSearch` |
+| Home | `Home`, plus `HUB_TABS`, `sections` config, `sortItems`, `tabFromPath`, `divisionFromPath` |
+| Controls | `FilterTabs`, `ControlSelect`, `StoreHero` |
+| Cards | `StoreCard` (resource), `CourseCard`, `ApplicationCard`, `ServiceCard`, `CardFoot` |
+| Actions | `ProductAction` (Download / Buy now / Register interest), `AppAction`, `ShareButton`, `WhatsAppButton` |
+| Detail pages | `ProductDetail`, `CourseDetail`, `AppDetail`, `ServiceDetailPage` |
+| Route guards | `ResourceRoute`, `CourseRoute`, `AppRoute`, `ServicesRoute`, `ServiceRoute` |
+| Search | `searchAll`, `SearchPage` |
+
+### The `sections` config (Home)
+
+Each section is described once, and the bar, menus, counts and grid all read from it:
+
+```js
+resources: {
+  items,                      // the list from the catalog
+  catOf,                      // which field filters it (category / level / division)
+  match,                      // the search matcher
+  filterLabel,                // 'Category' or 'Level'
+  noun: [singular, plural],
+  cats,                       // the filter options
+  labelOf,                    // display name for a filter value
+  defaultSort,
+  sortOptions,                // price sorts are added only when something is paid
+  hasPaid,
+}
+```
+
+Adding a fifth section means adding a tab id to `HUB_TABS` and `HUB_LABEL`, an entry in `sections`, and a card renderer in `grid`.
+
+## Pricing logic (`getPricing`)
+
+- `price > 0` → **paid** ("RM 29"); the CTA is Buy now, using `buyUrl` or a WhatsApp link.
+- Otherwise, when there is a `fileUrl` → **free**; the CTA is Download.
+- Otherwise → **soon**; the CTA is Register interest, which goes to `/contact`.
+
+Paid files are never stored in `public/` or in Supabase Storage. They live on the checkout platform.
+
+## Deploy
+
+- **How it deploys**: Vercel builds from the GitHub `main` branch.
+- **Required env vars in Vercel**: `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Without them the live site shows only the bundled fallback.
+- **Content changes**: changes made in the admin appear without a deploy (data is fetched at runtime).
+- **Schema changes**: made in the admin repo (`ADMIN-YUSUF-AIMAN/supabase/migrations/`), then `npx supabase db push --remote --yes` from that folder.
+
+## Known limits
+
+- **Share previews are generic**: link previews (WhatsApp, Facebook) show the site-wide title and image, not per-item ones. The app is a client-rendered SPA, so crawlers only see `index.html`. Per-item previews need server rendering or an edge function that injects meta tags.
+- **Single bundle**: one `main.jsx` file of about 840 lines. If it keeps growing, split pages into `src/pages/` and cards into `src/components/`.
