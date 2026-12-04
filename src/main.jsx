@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { createRoot } from 'react-dom/client';
 import { motion, MotionConfig } from 'motion/react';
 import { useCatalog, getCatalog } from './lib/catalog';
-import { track } from './lib/track';
+import { track, trackPageView } from './lib/track';
 import { Icon, ThemeToggle, formatPrice, getPricing } from './ui/shared';
 import { faqs } from './data/faqs.js';
 import { PAGE_SEO, SITE_URL, resourceDescription, courseDescription, appDescription } from './data/seo.js';
@@ -200,6 +200,7 @@ function setHead(title, rawDescription = DEFAULT_DESCRIPTION) {
   let link = document.head.querySelector('link[rel="canonical"]');
   if (!link) { link = document.createElement('link'); link.rel = 'canonical'; document.head.appendChild(link); }
   link.href = url;
+  trackPageView();
 }
 
 function PageShell({ children, title, description }) {

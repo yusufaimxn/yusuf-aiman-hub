@@ -147,6 +147,18 @@ The hub is a client-rendered SPA, so `scripts/prerender.mjs` runs after `vite bu
   - `public/favicon.ico`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` and `site.webmanifest` (the face logo);
   - `public/og-image.png`, the default 1200×630 share image.
 
+## Analytics
+
+`src/lib/track.js` records events in Supabase `site_events` (site `hub`). These feed the admin dashboard.
+- **Page views:** `setHead` calls `trackPageView()` whenever the page changes.
+- **Actions:** downloads, buy clicks, app opens and WhatsApp enquiries are recorded from their buttons.
+- **What is sent:**
+  - a random per-tab session id;
+  - the referring domain (on the first page of a visit only);
+  - the device class.
+- **What is skipped:** only hub.yusufaiman.me records; localhost, previews and bots do not.
+- **Excluding your own visits:** `?notrack=1` turns tracking off in that browser.
+
 ## Known limits
 
 - **Single bundle**: one `main.jsx` file of about 840 lines. If it keeps growing, split pages into `src/pages/` and cards into `src/components/`.
