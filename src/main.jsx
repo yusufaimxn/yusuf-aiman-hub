@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { createRoot } from 'react-dom/client';
 import { motion, MotionConfig } from 'motion/react';
 import { useCatalog, getCatalog } from './lib/catalog';
+import { track } from './lib/track';
 import { Icon, ThemeToggle, formatPrice, getPricing } from './ui/shared';
 import { faqs } from './data/faqs.js';
 import { PAGE_SEO, SITE_URL, resourceDescription, courseDescription, appDescription } from './data/seo.js';
@@ -32,8 +33,8 @@ function whatsappHref(serviceName = 'a digital project') {
   return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 }
 
-function WhatsAppButton({ children = 'Discuss your project', serviceName, variant = 'primary' }) {
-  return <a className={`button button-${variant}`} href={whatsappHref(serviceName)} target="_blank" rel="noopener noreferrer">{children}<Icon name="arrow" /></a>;
+function WhatsAppButton({ children = 'Discuss your project', serviceName, variant = 'primary', item }) {
+  return <a className={`button button-${variant}`} href={whatsappHref(serviceName)} target="_blank" rel="noopener noreferrer" onClick={() => track('enquiry_click', item ? 'service' : null, item || { title: serviceName })}>{children}<Icon name="arrow" /></a>;
 }
 
 // Service categories live in Supabase (service_divisions), read through the catalog store.
@@ -260,15 +261,16 @@ function CardTags({ product, className = '' }) {
 
 
 function ProductAction({ product, variant = 'primary' }) {
+  const itemType = product.level !== undefined ? 'course' : 'resource';
   if (getPricing(product).kind === 'paid') {
     const href = product.buyUrl || whatsappHref(product.title);
-    return <a className={`button button-${variant}`} href={href} target="_blank" rel="noopener noreferrer">Buy now <Icon name="arrow" /></a>;
+    return <a className={`button button-${variant}`} href={href} target="_blank" rel="noopener noreferrer" onClick={() => track('buy_click', itemType, product)}>Buy now <Icon name="arrow" /></a>;
   }
   if (product.fileUrl) {
     const fileType = product.fileType || 'pdf';
     const downloadLabel = 'Download';
     const downloadName = product.downloadName || `${product.slug}.${fileType}`;
-    return <a className={`button button-${variant}`} href={product.fileUrl} download={downloadName}>{downloadLabel} <Icon name="arrow" /></a>;
+    return <a className={`button button-${variant}`} href={product.fileUrl} download={downloadName} onClick={() => track('download', itemType, product)}>{downloadLabel} <Icon name="arrow" /></a>;
   }
   return <Button href="/contact" variant={variant}><span className="label-long">Register interest</span><span className="label-short">Notify me</span></Button>;
 }
@@ -331,7 +333,7 @@ function ResourceDownloadModal() {
         {status === 'success' ? <>
           <h2 id="resource-modal-title">Your resource is ready.</h2>
           <p id="resource-modal-description">Thank you. You can now access your learning material.</p>
-          <a className="button button-primary resource-modal-download" href={resource.fileUrl} download={downloadName}>Download Now <Icon name="arrow" /></a>
+          <a className="button button-primary resource-modal-download" href={resource.fileUrl} download={downloadName} onClick={() => track('download', 'resource', resource)}>Download Now <Icon name="arrow" /></a>
         </> : <>
           <h2 id="resource-modal-title">Where should we send your resource?</h2>
           <p id="resource-modal-description">Enter your email address to access this learning material.</p>
@@ -357,8 +359,8 @@ const isAppAvailable = application => Boolean(application.status === 'available'
 function AppAction({ application }) {
   if (!isAppAvailable(application)) return <button className="button button-app-disabled" type="button" disabled aria-disabled="true">Coming Soon <Icon name="arrow" /></button>;
   const isFile = /\.(apk|exe|msi|dmg|zip|pkg|appimage|deb)(\?|$)/i.test(application.downloadUrl);
-  if (isFile) return <a className="button button-primary" href={application.downloadUrl} download>Download <Icon name="arrow" /></a>;
-  return <a className="button button-primary" href={application.downloadUrl} target="_blank" rel="noopener noreferrer">Open app <Icon name="arrow" /></a>;
+  if (isFile) return <a className="button button-primary" href={application.downloadUrl} download onClick={() => track('download', 'app', application)}>Download <Icon name="arrow" /></a>;
+  return <a className="button button-primary" href={application.downloadUrl} target="_blank" rel="noopener noreferrer" onClick={() => track('app_open', 'app', application)}>Open app <Icon name="arrow" /></a>;
 }
 
 // Every card in the hub shares one shape: media, title, two lines of text, a tag row, then status and a full-width action with share.
@@ -775,7 +777,7 @@ function ServiceDetailPage({ item, division }) {
   const { services } = useCatalog();
   const relatedServices = item.relatedServices.map(code => services.find(s => s.code === code)).filter(Boolean);
   return <PageShell title={`${item.name} in Malaysia`} description={[item.shortDescription, item.overview].filter(Boolean).join(' ')}>
-    <section className="service-detail-hero"><div className="container"><ServiceBreadcrumbs division={division} item={item} /><div className="service-detail-hero-content"><span className="eyebrow">{item.code} / {division.name}</span><h1>{item.name}</h1><p>{item.shortDescription}</p>{item.priceFrom > 0 && <p className="service-price-line">From <strong>{formatPrice(item.priceFrom, item.currency)}</strong> · final quote depends on scope</p>}<div className="hero-actions"><WhatsAppButton serviceName={item.name}>Discuss This Project</WhatsAppButton><ShareButton title={item.name} path={servicePath(item)} label /></div></div></div></section>
+    <section className="service-detail-hero"><div className="container"><ServiceBreadcrumbs division={division} item={item} /><div className="service-detail-hero-content"><span className="eyebrow">{item.code} / {division.name}</span><h1>{item.name}</h1><p>{item.shortDescription}</p>{item.priceFrom > 0 && <p className="service-price-line">From <strong>{formatPrice(item.priceFrom, item.currency)}</strong> · final quote depends on scope</p>}<div className="hero-actions"><WhatsAppButton serviceName={item.name} item={item}>Discuss This Project</WhatsAppButton><ShareButton title={item.name} path={servicePath(item)} label /></div></div></div></section>
     <section className="service-detail-main"><div className="container service-detail-layout"><div className="service-detail-primary"><ServiceListSection eyebrow="Overview" title="What this service does." items={[item.overview]} className="service-overview" /><ServiceListSection eyebrow="What we can build" title="A scope shaped around the real need." items={item.capabilities} /><ServiceListSection eyebrow="Typical deliverables" title="What you may receive." items={item.deliverables} /></div><aside className="service-detail-aside"><ServiceListSection eyebrow="Who this is for" title="A good fit for teams that need." items={item.suitableFor} /><ServiceListSection eyebrow="Scope considerations" title="Things to clarify early." items={item.scopeConsiderations} /></aside></div></section>
     {relatedServices.length > 0 && <section className="section related-services-section"><div className="container"><SectionHeading eyebrow="Related services" title="Explore nearby solutions." text="These services may be useful depending on your requirements and project direction." /><div className="sf-grid">{relatedServices.map((related, i) => <ServiceCard item={related} index={i} key={related.code} />)}</div></div></section>}
     <ServiceCTA serviceName={item.name} />
