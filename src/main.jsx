@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { motion, MotionConfig } from 'motion/react';
 import { useCatalog, getCatalog } from './lib/catalog';
 import { Icon, ThemeToggle, formatPrice, getPricing } from './ui/shared';
+import { faqs } from './data/faqs.js';
+import { PAGE_SEO, SITE_URL, resourceDescription, courseDescription, appDescription } from './data/seo.js';
 import './styles.css';
 
 // The admin moved to its own app; old /admin links are sent there (vercel.json redirects too).
@@ -103,20 +105,22 @@ function ShareDialog() {
   </div>;
 }
 
-// Small screens: past the top the header drops to one row, hides while scrolling down and returns on the way up.
+// Every screen size: past the top the header hides while scrolling down and returns on the way up.
+// On small screens it also drops to one row ('compact'); see the header block in styles.css.
 function useMobileHeader(menuOpen, searchOpen, headerRef) {
   const [mode, setMode] = useState('full');
   useEffect(() => {
-    const narrow = window.matchMedia('(max-width:900px)');
     let lastY = window.scrollY;
     let frame = 0;
     const update = () => {
       frame = 0;
       const y = Math.max(0, window.scrollY);
       const delta = y - lastY;
-      const busy = menuOpen || searchOpen || headerRef.current?.contains(document.activeElement);
+      // Typing in the search pins it; a link that keeps focus after a click does not.
+      const typing = document.activeElement instanceof HTMLInputElement && headerRef.current?.contains(document.activeElement);
+      const busy = menuOpen || searchOpen || typing;
       setMode(current => {
-        if (!narrow.matches || y < 60) return 'full';
+        if (y < 60) return 'full';
         if (busy) return 'compact';
         if (delta > 6 && y > 140) return 'hidden';
         if (delta < -6) return 'compact';
@@ -127,8 +131,7 @@ function useMobileHeader(menuOpen, searchOpen, headerRef) {
     const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(update); };
     update();
     window.addEventListener('scroll', onScroll, { passive: true });
-    narrow.addEventListener('change', update);
-    return () => { window.removeEventListener('scroll', onScroll); narrow.removeEventListener('change', update); if (frame) window.cancelAnimationFrame(frame); };
+    return () => { window.removeEventListener('scroll', onScroll); if (frame) window.cancelAnimationFrame(frame); };
   }, [menuOpen, searchOpen, headerRef]);
   useEffect(() => {
     if (mode === 'full') delete document.documentElement.dataset.header;
@@ -169,12 +172,39 @@ function Footer() {
   </div><div className="container footer-bottom"><span>© {new Date().getFullYear()} Yusuf Aiman. All rights reserved.</span><span><a href="/privacy-policy">Privacy</a><a href="/terms">Terms</a></span></div></footer>;
 }
 
+// Keeps the head in step with the page: title, description, canonical and the share tags.
+// scripts/prerender.mjs writes the same tags into each route's HTML at build time, for crawlers and link previews.
+const DEFAULT_DESCRIPTION = PAGE_SEO.resources.description;
+function setMeta(selector, attr, name, content) {
+  let el = document.head.querySelector(selector);
+  if (!el) { el = document.createElement('meta'); el.setAttribute(attr, name); document.head.appendChild(el); }
+  el.setAttribute('content', content);
+}
+// Same rule as clip() in scripts/prerender.mjs: at most 160 characters, cut at a word.
+function clipDescription(text) {
+  const clean = String(text).replace(/\s+/g, ' ').trim();
+  if (clean.length <= 160) return clean;
+  const cut = clean.slice(0, 159);
+  return `${cut.slice(0, cut.lastIndexOf(' ') > 80 ? cut.lastIndexOf(' ') : cut.length).replace(/[,.;:\s]+$/, '')}…`;
+}
+function setHead(title, rawDescription = DEFAULT_DESCRIPTION) {
+  const description = clipDescription(rawDescription);
+  const full = title.includes('|') ? title : `${title} | Yusuf Aiman Hub`;
+  const url = SITE_URL + (window.location.pathname.replace(/\/+$/, '') || '/');
+  document.title = full;
+  setMeta('meta[name="description"]', 'name', 'description', description);
+  setMeta('meta[property="og:title"]', 'property', 'og:title', full);
+  setMeta('meta[property="og:description"]', 'property', 'og:description', description);
+  setMeta('meta[property="og:url"]', 'property', 'og:url', url);
+  let link = document.head.querySelector('link[rel="canonical"]');
+  if (!link) { link = document.createElement('link'); link.rel = 'canonical'; document.head.appendChild(link); }
+  link.href = url;
+}
+
 function PageShell({ children, title, description }) {
   useEffect(() => {
-    document.title = title.includes('|') ? title : `${title} | Yusuf Aiman`;
-    let meta = document.querySelector('meta[name="description"]');
-    if (!meta) { meta = document.createElement('meta'); meta.name = 'description'; document.head.appendChild(meta); }
-    meta.content = description || 'Yusuf Aiman Digital Hub | Technology, learning and digital resources made easier to understand.';
+    // A loading screen keeps the head the prerendered HTML already set.
+    if (title !== 'Loading') setHead(title, description || DEFAULT_DESCRIPTION);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [title, description]);
   return <><Header /><main>{children}</main><Footer /><ShareDialog /></>;
@@ -591,7 +621,12 @@ function Home({ initialTab, initialDivision = 'All' }) {
     return () => { window.removeEventListener('popstate', onPop); window.clearTimeout(timer); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { document.title = tab === 'resources' ? 'Yusuf Aiman Hub | Technology Ebooks, Infographics & Cheat Sheets' : `${HUB_LABEL[tab]} | Yusuf Aiman Hub`; }, [tab]);
+  useEffect(() => {
+    // A service category (/services/<division>) gets its own title, the same one scripts/prerender.mjs writes.
+    const division = tab === 'services' && filters.services !== 'All' ? findDivision(filters.services) : null;
+    if (division) setHead(`${division.name} Services in Malaysia`, division.description || PAGE_SEO.services.description);
+    else setHead(PAGE_SEO[tab].title, PAGE_SEO[tab].description);
+  }, [tab, filters.services]);
 
   const sec = sections[tab];
   const filter = filters[tab];
@@ -613,7 +648,7 @@ function Home({ initialTab, initialDivision = 'All' }) {
     ? <div className="sf-grid">{list.map((app, i) => <ApplicationCard key={app.id} application={app} index={i} />)}</div>
     : <div className="sf-grid">{list.map((item, i) => tab === 'resources' ? <StoreCard key={item.slug} product={item} index={i} /> : tab === 'courses' ? <CourseCard key={item.slug || item.title} course={item} index={i} /> : <ServiceCard key={item.code} item={item} index={i} />)}</div>;
 
-  return <PageShell title="Yusuf Aiman Hub | Technology Ebooks, Infographics & Cheat Sheets" description="Find ebooks, infographics, cheat sheets, courses, apps and services that make technology, software and IT easier to understand.">
+  return <PageShell title={PAGE_SEO.resources.title} description={PAGE_SEO.resources.description}>
     <div className="storefront-home">
       <StoreHero eyebrow="Yusuf Aiman Hub" title={<>Technology, <em>made simple.</em></>} text="Resources, courses, apps and services in one place." stats={HUB_TABS.map(t => [sections[t].items.length, HUB_LABEL[t], () => setTab(t), t === tab])} />
       <section id="catalog" className="sf-catalog" aria-label={`${HUB_LABEL[tab]} catalogue`} ref={catalogRef}>
@@ -637,7 +672,7 @@ function EmptyState({ text, onClear }) { return <div className="empty-state"><Ic
 function ProductDetail({ product }) {
   const pricing = getPricing(product);
   const isAvailable = pricing.kind !== 'soon';
-  return <PageShell title={product.title}>
+  return <PageShell title={product.title} description={resourceDescription(product)}>
     <section className="detail-hero">
       <div className="container">
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/resources">Resources</a><span>›</span><span>{product.category}</span><span>›</span><strong>{product.title}</strong></nav>
@@ -658,7 +693,7 @@ function CourseDetail({ course }) {
   const pricing = getPricing(course);
   const { courses } = useCatalog();
   const others = courses.filter(c => c.slug !== course.slug).slice(0, 3);
-  return <PageShell title={course.title} description={course.description}>
+  return <PageShell title={course.title} description={courseDescription(course)}>
     <section className="detail-hero">
       <div className="container">
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/courses">Courses</a><span>›</span><span>{course.level}</span><span>›</span><strong>{course.title}</strong></nav>
@@ -674,7 +709,7 @@ function AppDetail({ application }) {
   const { apps } = useCatalog();
   const available = isAppAvailable(application);
   const related = apps.filter(app => app.slug !== application.slug && app.category === application.category).slice(0, 4);
-  return <PageShell title={application.name} description={application.description}>
+  return <PageShell title={application.name} description={appDescription(application)}>
     <section className="detail-hero">
       <div className="container">
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/apps">Apps</a><span>›</span><span>{application.category}</span><span>›</span><strong>{application.name}</strong></nav>
@@ -700,7 +735,7 @@ function SearchPage() {
   const catalog = useCatalog();
   const results = useMemo(() => searchAll(query, catalog), [query, catalog]);
   useEffect(() => { window.history.replaceState({}, '', searchHref(query)); }, [query]);
-  return <PageShell title="Search" description="Search resources, apps, courses and services.">
+  return <PageShell title={PAGE_SEO.search.title} description={PAGE_SEO.search.description}>
     <StoreHero eyebrow="Search" title={q ? <>Results for <em>“{q}”</em></> : <>Search <em>everything.</em></>} text={q ? `${results.total} ${results.total === 1 ? 'result' : 'results'} across resources, apps, courses and services.` : 'Type in the search bar above.'} />
     <div className="container sf-search-body">
       {q && !results.total && <EmptyState text={`Nothing matches “${q}”.`} onClear={() => setQuery('')} />}
@@ -739,7 +774,7 @@ function ServiceCTA({ serviceName }) {
 function ServiceDetailPage({ item, division }) {
   const { services } = useCatalog();
   const relatedServices = item.relatedServices.map(code => services.find(s => s.code === code)).filter(Boolean);
-  return <PageShell title={item.name} description={item.shortDescription}>
+  return <PageShell title={`${item.name} in Malaysia`} description={[item.shortDescription, item.overview].filter(Boolean).join(' ')}>
     <section className="service-detail-hero"><div className="container"><ServiceBreadcrumbs division={division} item={item} /><div className="service-detail-hero-content"><span className="eyebrow">{item.code} / {division.name}</span><h1>{item.name}</h1><p>{item.shortDescription}</p>{item.priceFrom > 0 && <p className="service-price-line">From <strong>{formatPrice(item.priceFrom, item.currency)}</strong> · final quote depends on scope</p>}<div className="hero-actions"><WhatsAppButton serviceName={item.name}>Discuss This Project</WhatsAppButton><ShareButton title={item.name} path={servicePath(item)} label /></div></div></div></section>
     <section className="service-detail-main"><div className="container service-detail-layout"><div className="service-detail-primary"><ServiceListSection eyebrow="Overview" title="What this service does." items={[item.overview]} className="service-overview" /><ServiceListSection eyebrow="What we can build" title="A scope shaped around the real need." items={item.capabilities} /><ServiceListSection eyebrow="Typical deliverables" title="What you may receive." items={item.deliverables} /></div><aside className="service-detail-aside"><ServiceListSection eyebrow="Who this is for" title="A good fit for teams that need." items={item.suitableFor} /><ServiceListSection eyebrow="Scope considerations" title="Things to clarify early." items={item.scopeConsiderations} /></aside></div></section>
     {relatedServices.length > 0 && <section className="section related-services-section"><div className="container"><SectionHeading eyebrow="Related services" title="Explore nearby solutions." text="These services may be useful depending on your requirements and project direction." /><div className="sf-grid">{relatedServices.map((related, i) => <ServiceCard item={related} index={i} key={related.code} />)}</div></div></section>}
@@ -747,11 +782,11 @@ function ServiceDetailPage({ item, division }) {
   </PageShell>;
 }
 
-function ContactPage() { const [sent, setSent] = useState(false); const [error, setError] = useState(''); function submit(e) { e.preventDefault(); const data = new FormData(e.currentTarget); if (!data.get('name') || !data.get('email') || !data.get('message')) { setError('Please enter your name, email and message before sending.'); return; } setError(''); setSent(true); } return <PageShell title="Contact"><PageIntro eyebrow="Contact" title={<>Let’s make something <em>clear.</em></>} text="Have a question, idea or context to discuss? Send a message and I will take a look." /><section className="section section-after-intro"><div className="container contact-grid"><div className="contact-aside"><span className="eyebrow">Get in touch</span><h2>Start with a short story.</h2><p>This form is ready to connect to an email service or backend when the final workflow is decided.</p><div className="contact-detail"><span><Icon name="mail" /></span><div><b>Email</b><a href="mailto:hello@yusufaiman.me">hello@yusufaiman.me</a></div></div></div><form className="contact-form" onSubmit={submit} noValidate>{sent ? <div className="success-state"><span className="success-icon"><Icon name="check" /></span><h2>Your message is ready.</h2><p>In production, this message will be sent through the connected email service or backend.</p><Button href="/">Back to home</Button></div> : <><label>Name<input name="name" placeholder="Your name" /></label><label>Email<input name="email" type="email" placeholder="you@example.com" /></label><label>Subject<input name="subject" placeholder="What would you like to discuss?" /></label><label>Message<textarea name="message" rows="5" placeholder="Write your message here..." /></label>{error && <p className="form-error">{error}</p>}<Button type="submit">Send message</Button></>}</form></div></section></PageShell>; }
+function ContactPage() { const [sent, setSent] = useState(false); const [error, setError] = useState(''); function submit(e) { e.preventDefault(); const data = new FormData(e.currentTarget); if (!data.get('name') || !data.get('email') || !data.get('message')) { setError('Please enter your name, email and message before sending.'); return; } setError(''); setSent(true); } return <PageShell title={PAGE_SEO.contact.title} description={PAGE_SEO.contact.description}><PageIntro eyebrow="Contact" title={<>Let’s make something <em>clear.</em></>} text="Have a question, idea or context to discuss? Send a message and I will take a look." /><section className="section section-after-intro"><div className="container contact-grid"><div className="contact-aside"><span className="eyebrow">Get in touch</span><h2>Start with a short story.</h2><p>This form is ready to connect to an email service or backend when the final workflow is decided.</p><div className="contact-detail"><span><Icon name="mail" /></span><div><b>Email</b><a href="mailto:hello@yusufaiman.me">hello@yusufaiman.me</a></div></div></div><form className="contact-form" onSubmit={submit} noValidate>{sent ? <div className="success-state"><span className="success-icon"><Icon name="check" /></span><h2>Your message is ready.</h2><p>In production, this message will be sent through the connected email service or backend.</p><Button href="/">Back to home</Button></div> : <><label>Name<input name="name" placeholder="Your name" /></label><label>Email<input name="email" type="email" placeholder="you@example.com" /></label><label>Subject<input name="subject" placeholder="What would you like to discuss?" /></label><label>Message<textarea name="message" rows="5" placeholder="Write your message here..." /></label>{error && <p className="form-error">{error}</p>}<Button type="submit">Send message</Button></>}</form></div></section></PageShell>; }
 
-function FAQPage() { const faqs = [['How do the learning resources work?', 'Each resource is structured as content you can explore, revisit and use to build a clearer understanding.'], ['Are all resources free?', 'No. Some resources are free to download and some are paid. The price is shown on every resource card and product page.'], ['Can I hire you for a project?', 'Yes. Browse the Services page, then send a short brief through WhatsApp or the Contact page.'], ['Is this a course platform?', 'It is a technology education hub with resources, learning paths and practical explanations. Full courses will be added when the content is ready.'], ['Can I suggest a topic?', 'Yes. Topic suggestions help keep the content close to the real questions people are trying to answer.']]; const [open, setOpen] = useState(0); return <PageShell title="FAQ"><PageIntro eyebrow="Frequently asked" title={<>Questions that often <em>come up.</em></>} text="Short answers about the hub, its content and how to get started." /><section className="section section-after-intro"><div className="container faq-list">{faqs.map(([q, a], i) => <div className={`faq-item ${open === i ? 'open' : ''}`} key={q}><button onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i}><span>0{i + 1}</span><b>{q}</b><Icon name="chevron" /></button>{open === i && <div className="faq-answer"><p>{a}</p></div>}</div>)}</div></section></PageShell>; }
+function FAQPage() { const [open, setOpen] = useState(0); return <PageShell title={PAGE_SEO.faq.title} description={PAGE_SEO.faq.description}><PageIntro eyebrow="Frequently asked" title={<>Questions that often <em>come up.</em></>} text="Short answers about the hub, its content and how to get started." /><section className="section section-after-intro"><div className="container faq-list">{faqs.map(([q, a], i) => <div className={`faq-item ${open === i ? 'open' : ''}`} key={q}><button onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i}><span>0{i + 1}</span><b>{q}</b><Icon name="chevron" /></button>{open === i && <div className="faq-answer"><p>{a}</p></div>}</div>)}</div></section></PageShell>; }
 
-function SimplePage({ title, eyebrow, heading, text }) { return <PageShell title={title}><PageIntro eyebrow={eyebrow} title={heading} text={text} /><section className="section section-after-intro"><div className="container legal-copy"><h2>Important note</h2><p>This page is an early content framework for the Yusuf Aiman Digital Hub. Official content and final terms should be reviewed before the site launches in production.</p><p>Use the Contact page for questions while the full information is being prepared.</p></div></section></PageShell>; }
+function SimplePage({ seo, eyebrow, heading, text }) { return <PageShell title={seo.title} description={seo.description}><PageIntro eyebrow={eyebrow} title={heading} text={text} /><section className="section section-after-intro"><div className="container legal-copy"><h2>Important note</h2><p>This page is an early content framework for the Yusuf Aiman Digital Hub. Official content and final terms should be reviewed before the site launches in production.</p><p>Use the Contact page for questions while the full information is being prepared.</p></div></section></PageShell>; }
 
 function LegacyProductsRedirect({ slug }) {
   useEffect(() => {
@@ -829,8 +864,8 @@ function App() {
   if (path === '/about') { window.history.replaceState({}, '', '/'); return <Home />; }
   if (path === '/contact') return <ContactPage />;
   if (path === '/faq') return <FAQPage />;
-  if (path === '/privacy-policy') return <SimplePage title="Privacy Policy" eyebrow="Legal" heading={<>Privacy, explained with <em>care.</em></>} text="A short privacy policy framework for this hub." />;
-  if (path === '/terms') return <SimplePage title="Terms" eyebrow="Legal" heading={<>Simple terms for a <em>clear experience.</em></>} text="A short terms framework for using this hub." />;
+  if (path === '/privacy-policy') return <SimplePage seo={PAGE_SEO.privacy} eyebrow="Legal" heading={<>Privacy, explained with <em>care.</em></>} text="A short privacy policy framework for this hub." />;
+  if (path === '/terms') return <SimplePage seo={PAGE_SEO.terms} eyebrow="Legal" heading={<>Simple terms for a <em>clear experience.</em></>} text="A short terms framework for using this hub." />;
   return <Home />;
 }
 

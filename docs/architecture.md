@@ -124,9 +124,29 @@ Paid files are never stored in `public/` or in Supabase Storage. They live on th
 - **How it deploys**: Vercel builds from the GitHub `main` branch.
 - **Required env vars in Vercel**: `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Without them the live site shows only the bundled fallback.
 - **Content changes**: changes made in the admin appear without a deploy (data is fetched at runtime).
+- **New items need a deploy for SEO**: the page itself works at once, but its prerendered HTML and sitemap entry are written at build time. Redeploy (or set a Vercel deploy hook) after adding items you want indexed quickly.
 - **Schema changes**: made in the admin repo (`ADMIN-YUSUF-AIMAN/supabase/migrations/`), then `npx supabase db push --remote --yes` from that folder.
+
+## SEO
+
+The hub is a client-rendered SPA, so `scripts/prerender.mjs` runs after `vite build` (`npm run build` does both):
+
+- **Per-route HTML**: for every public route it writes `dist/<route>.html` with its own title, description, canonical URL, Open Graph/Twitter tags and JSON-LD. `vercel.json` has `cleanUrls`, so `/courses` serves `courses.html`; unknown paths still fall back to `index.html`.
+- **Routes covered**: `/`, `/courses`, `/apps`, `/services`, every service category, and every published resource, course, app and service, plus `/faq` and `/contact`.
+- **Noindex routes**: `/search`, `/privacy-policy` and `/terms` get `noindex`.
+- **Structured data**:
+  - WebSite (with a search action), Person and ItemList on Home;
+  - Book/CreativeWork, Course, SoftwareApplication and Service on detail pages;
+  - FAQPage on `/faq`;
+  - BreadcrumbList everywhere else.
+- **Sitemap and robots**: `dist/sitemap.xml` (with `lastmod` from `updated_at`) and `dist/robots.txt`.
+- **Data source**: published rows from Supabase, falling back to `src/data` when Supabase can't be reached, so the build never fails on it.
+- **One source for titles**: titles and descriptions live in `src/data/seo.js` (`PAGE_SEO` and the `*Description` helpers). Both the app (`setHead` in `main.jsx`) and the prerender script use them, so what Google renders matches the HTML.
+- **Template markers**: the SEO block in `index.html` sits between `<!--seo:start-->` and `<!--seo:end-->`. Keep those markers. The script can safely run again on an already prerendered `dist/`.
+- **Icons and share image**:
+  - `public/favicon.ico`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` and `site.webmanifest` (the face logo);
+  - `public/og-image.png`, the default 1200×630 share image.
 
 ## Known limits
 
-- **Share previews are generic**: link previews (WhatsApp, Facebook) show the site-wide title and image, not per-item ones. The app is a client-rendered SPA, so crawlers only see `index.html`. Per-item previews need server rendering or an edge function that injects meta tags.
 - **Single bundle**: one `main.jsx` file of about 840 lines. If it keeps growing, split pages into `src/pages/` and cards into `src/components/`.

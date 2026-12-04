@@ -24,7 +24,7 @@ The owner's step-by-step guide to adding products (in Malay) is [../PRODUCT-MANA
 
 ```bash
 npm run dev        # local dev server (Vite)
-npm run build      # production build into dist/
+npm run build      # production build into dist/, then scripts/prerender.mjs (SEO pages, sitemap, robots)
 node scripts/generate-seed.mjs          # rebuild the admin repo's supabase/seed.sql from src/data (insert-only)
 ```
 

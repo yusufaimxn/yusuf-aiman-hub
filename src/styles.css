@@ -607,7 +607,13 @@ kbd { display:grid; place-items:center; min-width:24px; height:24px; padding:0 6
   .sf-card-actions .share-button { order:2; }
 }
 
-/* Mobile header: full at the top, one row once scrolled, out of the way while scrolling down. */
+/* Header: every screen size slides it away while scrolling down and brings it back on the way up.
+   Small screens also drop it to one row once scrolled (the media block below). */
+.site-header { transition:transform .28s var(--ease), background var(--t-med) ease; }
+.sf-bar, .service-detail-aside { transition:top .28s var(--ease); }
+:root[data-header='hidden'] .site-header { transform:translateY(-100%); }
+:root[data-header='hidden'] .sf-bar { top:0; }
+:root[data-header='hidden'] .service-detail-aside { top:20px; }
 .header-search-toggle { display:none; place-items:center; width:38px; height:38px; padding:0; border:1px solid var(--line); border-radius:50%; background:var(--surface); color:var(--fg); cursor:pointer; transition:border-color var(--t-fast) ease, transform var(--t-fast) ease; }
 .header-search-toggle:hover { border-color:var(--fg); }
 .header-search-toggle:active { transform:scale(.94); }

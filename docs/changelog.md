@@ -70,3 +70,9 @@ Changes made during the redesign, oldest first. Dates are when the work was done
 - **Share previews**: per-item preview images for shared links need server-side meta tags.
 - **Admin deploy**: new Vercel project, DNS for admin.yusufaiman.me, env vars, and the Supabase redirect URL (see the admin README).
 - **Portfolio data**: import the 30 projects and 45 skills (`seed-portfolio.sql`), then make the portfolio read them from Supabase.
+
+## SEO (2026-12-04)
+
+- **Prerendered pages**: `scripts/prerender.mjs` gives every public route its own head and structured data, and writes `sitemap.xml` and `robots.txt`. See [architecture.md](architecture.md#seo).
+- **Matching titles in the app**: `setHead` in the app now sets the same title, description, canonical and share tags when you navigate.
+- **Face-logo icons**: favicon, app icons, a web manifest and a default share image, all using the face logo. `logo.png` was shrunk from 2000px to 256px.
