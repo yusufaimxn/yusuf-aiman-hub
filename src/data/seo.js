@@ -21,6 +21,13 @@ const topUp = (text, extra) => {
   const clean = String(text || '').trim();
   return clean.length < 110 ? `${clean.replace(/\.?$/, '.')} ${extra}`.trim() : clean;
 };
-export const resourceDescription = p => topUp(p.description, `${p.type || 'Resource'} by Yusuf Aiman on ${p.category || 'technology'}, made easy to understand.`);
-export const courseDescription = c => topUp(c.description, `A ${String(c.level || 'practical').toLowerCase()} technology course by Yusuf Aiman.`);
-export const appDescription = a => topUp(a.description, `${a.category ? `A ${a.category.toLowerCase()} app` : 'An app'} by Yusuf Aiman and Omni Systems Technology.`);
+// The SEO title and meta description written in the admin win; empty fields fall back to these.
+const own = (value, fallback) => String(value || '').trim() || fallback;
+export const resourceDescription = p => own(p.seoDescription, topUp(p.description, `${p.type || 'Resource'} by Yusuf Aiman on ${p.category || 'technology'}, made easy to understand.`));
+export const courseDescription = c => own(c.seoDescription, topUp(c.description, `A ${String(c.level || 'practical').toLowerCase()} technology course by Yusuf Aiman.`));
+export const appDescription = a => own(a.seoDescription, topUp(a.description, `${a.category ? `A ${a.category.toLowerCase()} app` : 'An app'} by Yusuf Aiman and Omni Systems Technology.`));
+export const serviceDescription = s => own(s.seoDescription, s.shortDescription && s.overview ? `${s.shortDescription} ${s.overview}` : (s.shortDescription || s.overview || ''));
+export const resourceTitle = p => own(p.seoTitle, p.title);
+export const courseTitle = c => own(c.seoTitle, c.title);
+export const appTitle = a => own(a.seoTitle, a.name);
+export const serviceTitle = s => own(s.seoTitle, `${s.name} in Malaysia`);

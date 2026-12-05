@@ -5,7 +5,8 @@ import { useCatalog, getCatalog } from './lib/catalog';
 import { track, trackPageView } from './lib/track';
 import { Icon, ThemeToggle, formatPrice, getPricing } from './ui/shared';
 import { faqs } from './data/faqs.js';
-import { PAGE_SEO, SITE_URL, resourceDescription, courseDescription, appDescription } from './data/seo.js';
+import { PAGE_SEO, SITE_URL, resourceDescription, courseDescription, appDescription, serviceDescription, resourceTitle, courseTitle, appTitle, serviceTitle } from './data/seo.js';
+import { renderContent, catalogResolver, faqList } from './lib/content.js';
 import './styles.css';
 
 // The admin moved to its own app; old /admin links are sent there (vercel.json redirects too).
@@ -188,8 +189,9 @@ function clipDescription(text) {
   const cut = clean.slice(0, 159);
   return `${cut.slice(0, cut.lastIndexOf(' ') > 80 ? cut.lastIndexOf(' ') : cut.length).replace(/[,.;:\s]+$/, '')}…`;
 }
-function setHead(title, rawDescription = DEFAULT_DESCRIPTION) {
+function setHead(title, rawDescription = DEFAULT_DESCRIPTION, noindex = false) {
   const description = clipDescription(rawDescription);
+  setMeta('meta[name="robots"]', 'name', 'robots', noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large');
   const full = title.includes('|') ? title : `${title} | Yusuf Aiman Hub`;
   const url = SITE_URL + (window.location.pathname.replace(/\/+$/, '') || '/');
   document.title = full;
@@ -203,12 +205,12 @@ function setHead(title, rawDescription = DEFAULT_DESCRIPTION) {
   trackPageView();
 }
 
-function PageShell({ children, title, description }) {
+function PageShell({ children, title, description, noindex = false }) {
   useEffect(() => {
     // A loading screen keeps the head the prerendered HTML already set.
-    if (title !== 'Loading') setHead(title, description || DEFAULT_DESCRIPTION);
+    if (title !== 'Loading') setHead(title, description || DEFAULT_DESCRIPTION, noindex);
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [title, description]);
+  }, [title, description, noindex]);
   return <><Header /><main>{children}</main><Footer /><ShareDialog /><ResourceDownloadModal /></>;
 }
 
@@ -665,21 +667,48 @@ function Home({ initialTab, initialDivision = 'All' }) {
 function PageIntro({ eyebrow, title, text, actions }) { return <section className="page-intro"><div className="container page-intro-inner"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{text}</p>{actions && <div className="page-intro-actions">{actions}</div>}</div></section>; }
 function EmptyState({ text, onClear }) { return <div className="empty-state"><Icon name="search" /><h3>{text}</h3><p>Try another keyword or clear your filters.</p>{onClear && <button className="empty-clear" type="button" onClick={onClear}>Clear filters <Icon name="close" /></button>}</div>; }
 
+// An item's About section (Markdown from the admin) and FAQ. scripts/prerender.mjs writes the same HTML into the page
+// for search engines (lib/content.js), so what Google indexes is what people read.
+function ItemAbout({ item, eyebrow = 'About' }) {
+  const catalog = useCatalog();
+  const { html } = useMemo(() => renderContent(item.content, { resolve: catalogResolver(catalog) }), [item.content, catalog]);
+  if (!html) return null;
+  return <section className="section item-about-section"><div className="container item-about"><span className="eyebrow">{eyebrow}</span><div className="item-prose" dangerouslySetInnerHTML={{ __html: html }} /></div></section>;
+}
+
+function ItemFaq({ faqs }) {
+  const list = faqList(faqs);
+  if (!list.length) return null;
+  return <section className="section item-faq-section"><div className="container">
+    <SectionHeading eyebrow="FAQ" title="Questions people ask." />
+    <div className="faq-list item-faq-list">{list.map((f, i) => <details className="faq-item item-faq" key={f.q} open={i === 0}>
+      <summary><span>{String(i + 1).padStart(2, '0')}</span><b>{f.q}</b><Icon name="chevron" /></summary>
+      <div className="faq-answer">{f.a.split(/\n\s*\n/).map((p, j) => <p key={j}>{p}</p>)}</div>
+    </details>)}</div>
+  </div></section>;
+}
+
 function ProductDetail({ product }) {
   const pricing = getPricing(product);
   const isAvailable = pricing.kind !== 'soon';
-  return <PageShell title={product.title} description={resourceDescription(product)}>
+  const { products } = useCatalog();
+  const related = products.filter(p => p.slug !== product.slug && p.category === product.category).slice(0, 3);
+  const hasAbout = Boolean(product.content?.trim());
+  return <PageShell title={resourceTitle(product)} description={resourceDescription(product)} noindex={product.noindex}>
     <section className="detail-hero">
       <div className="container">
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/resources">Resources</a><span>›</span><span>{product.category}</span><span>›</span><strong>{product.title}</strong></nav>
         <div className="detail-grid"><div><span className="eyebrow">{product.category} / {product.type}</span><h1>{product.title}</h1><p className="detail-lede">{product.description} Written in clear language with visuals that make complex ideas easier to understand.</p><CardTags product={product} className="detail-tags" /><div className="detail-buy"><span className={`detail-price is-${pricing.kind}`}>{pricing.label}</span><ProductAction product={product} /><ShareButton title={product.title} path={`/resources/${product.slug}`} label /></div></div><ProductVisual product={product} large /></div>
       </div>
     </section>
-    {!isAvailable && <>
+    <ItemAbout item={product} eyebrow={`About this ${String(product.type || 'resource').toLowerCase()}`} />
+    {!isAvailable && !hasAbout && <>
       <section id="included" className="section"><div className="container"><SectionHeading eyebrow="What you get" title="One idea explained from several angles." text="Each format helps you read, see and reuse the idea according to your needs." /><div className="feature-columns"><InfoCard number="01" title="Visual breakdown" text="Diagrams and comparisons that give structure to abstract concepts."/><InfoCard number="02" title="Practical context" text="Examples that connect technology ideas to real situations."/><InfoCard number="03" title="Easy to revisit" text="A clean structure you can return to whenever you need it."/></div></div></section>
       <section className="section section-blue"><div className="container detail-story"><div><span className="eyebrow">The approach</span><h2>Clarity is a design choice.</h2></div><div><p>Good explanations do more than shorten terminology. They show relationships, add context and leave you with understanding you can use.</p><div className="process-row"><span>Concept</span><i>→</i><span>Context</span><i>→</i><span>Confidence</span></div></div></div></section>
       <section className="section"><div className="container"><div className="purchase-panel"><div><span className="eyebrow">Next step</span><h2>Ready when you are.</h2><p>Register your interest to receive more information when this resource is ready to explore.</p></div><div className="purchase-side"><ProductAction product={product} /></div></div></div></section>
     </>}
+    <ItemFaq faqs={product.faqs} />
+    {related.length > 0 && <section className="section related-services-section"><div className="container"><SectionHeading eyebrow={`More ${product.category}`} title="You may also like." action={<a className="text-link" href="/resources">All resources <Icon name="arrow" /></a>} /><div className="sf-grid">{related.map((p, i) => <StoreCard product={p} index={i} key={p.slug} />)}</div></div></section>}
   </PageShell>;
 }
 
@@ -689,7 +718,7 @@ function CourseDetail({ course }) {
   const pricing = getPricing(course);
   const { courses } = useCatalog();
   const others = courses.filter(c => c.slug !== course.slug).slice(0, 3);
-  return <PageShell title={course.title} description={courseDescription(course)}>
+  return <PageShell title={courseTitle(course)} description={courseDescription(course)} noindex={course.noindex}>
     <section className="detail-hero">
       <div className="container">
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/courses">Courses</a><span>›</span><span>{course.level}</span><span>›</span><strong>{course.title}</strong></nav>
@@ -697,6 +726,8 @@ function CourseDetail({ course }) {
       </div>
     </section>
     {course.topics.length > 0 && <section className="section"><div className="container"><ServiceListSection eyebrow="What you will learn" title="Topics covered." items={course.topics} /></div></section>}
+    <ItemAbout item={course} eyebrow="About this course" />
+    <ItemFaq faqs={course.faqs} />
     {others.length > 0 && <section className="section related-services-section"><div className="container"><SectionHeading eyebrow="More courses" title="Keep learning." action={<a className="text-link" href="/courses">All courses <Icon name="arrow" /></a>} /><div className="sf-grid">{others.map((c, i) => <CourseCard course={c} index={i} key={c.slug} />)}</div></div></section>}
   </PageShell>;
 }
@@ -705,13 +736,15 @@ function AppDetail({ application }) {
   const { apps } = useCatalog();
   const available = isAppAvailable(application);
   const related = apps.filter(app => app.slug !== application.slug && app.category === application.category).slice(0, 4);
-  return <PageShell title={application.name} description={appDescription(application)}>
+  return <PageShell title={appTitle(application)} description={appDescription(application)} noindex={application.noindex}>
     <section className="detail-hero">
       <div className="container">
         <nav className="breadcrumbs" aria-label="Breadcrumb"><a href="/apps">Apps</a><span>›</span><span>{application.category}</span><span>›</span><strong>{application.name}</strong></nav>
         <div className="detail-grid"><div><span className="eyebrow">App / {application.category}</span><h1>{application.name}</h1><p className="detail-lede">{application.description}</p><div className="detail-buy"><span className={`detail-price ${available ? 'is-free' : 'is-soon'}`}>{available ? 'Available' : 'Coming soon'}</span><AppAction application={application} /><ShareButton title={application.name} path={appPath(application)} label /></div></div><div className="app-detail-visual"><div className="application-logo-frame"><img src={application.logo} alt={`${application.name} logo`} /></div></div></div>
       </div>
     </section>
+    <ItemAbout item={application} eyebrow="About this app" />
+    <ItemFaq faqs={application.faqs} />
     {related.length > 0 && <section className="section related-services-section"><div className="container"><SectionHeading eyebrow={`More in ${application.category}`} title="Similar apps." action={<a className="text-link" href="/apps">All apps <Icon name="arrow" /></a>} /><div className="sf-grid">{related.map((app, i) => <ApplicationCard key={app.id} application={app} index={i} />)}</div></div></section>}
   </PageShell>;
 }
@@ -770,9 +803,11 @@ function ServiceCTA({ serviceName }) {
 function ServiceDetailPage({ item, division }) {
   const { services } = useCatalog();
   const relatedServices = item.relatedServices.map(code => services.find(s => s.code === code)).filter(Boolean);
-  return <PageShell title={`${item.name} in Malaysia`} description={[item.shortDescription, item.overview].filter(Boolean).join(' ')}>
+  return <PageShell title={serviceTitle(item)} description={serviceDescription(item)} noindex={item.noindex}>
     <section className="service-detail-hero"><div className="container"><ServiceBreadcrumbs division={division} item={item} /><div className="service-detail-hero-content"><span className="eyebrow">{item.code} / {division.name}</span><h1>{item.name}</h1><p>{item.shortDescription}</p>{item.priceFrom > 0 && <p className="service-price-line">From <strong>{formatPrice(item.priceFrom, item.currency)}</strong> · final quote depends on scope</p>}<div className="hero-actions"><WhatsAppButton serviceName={item.name} item={item}>Discuss This Project</WhatsAppButton><ShareButton title={item.name} path={servicePath(item)} label /></div></div></div></section>
     <section className="service-detail-main"><div className="container service-detail-layout"><div className="service-detail-primary"><ServiceListSection eyebrow="Overview" title="What this service does." items={[item.overview]} className="service-overview" /><ServiceListSection eyebrow="What we can build" title="A scope shaped around the real need." items={item.capabilities} /><ServiceListSection eyebrow="Typical deliverables" title="What you may receive." items={item.deliverables} /></div><aside className="service-detail-aside"><ServiceListSection eyebrow="Who this is for" title="A good fit for teams that need." items={item.suitableFor} /><ServiceListSection eyebrow="Scope considerations" title="Things to clarify early." items={item.scopeConsiderations} /></aside></div></section>
+    <ItemAbout item={item} eyebrow="In detail" />
+    <ItemFaq faqs={item.faqs} />
     {relatedServices.length > 0 && <section className="section related-services-section"><div className="container"><SectionHeading eyebrow="Related services" title="Explore nearby solutions." text="These services may be useful depending on your requirements and project direction." /><div className="sf-grid">{relatedServices.map((related, i) => <ServiceCard item={related} index={i} key={related.code} />)}</div></div></section>}
     <ServiceCTA serviceName={item.name} />
   </PageShell>;

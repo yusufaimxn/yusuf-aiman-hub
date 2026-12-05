@@ -125,24 +125,29 @@ Paid files are never stored in `public/` or in Supabase Storage. They live on th
 - **How it deploys**: Vercel builds from the GitHub `main` branch.
 - **Required env vars in Vercel**: `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Without them the live site shows only the bundled fallback.
 - **Content changes**: changes made in the admin appear without a deploy (data is fetched at runtime).
-- **New items need a deploy for SEO**: the page itself works at once, but its prerendered HTML and sitemap entry are written at build time. Redeploy (or set a Vercel deploy hook) after adding items you want indexed quickly.
+- **Rebuilds for SEO happen by themselves**: the page itself works at once, but its prerendered HTML and sitemap entry are written at build time. When the admin saves, publishes, unpublishes or deletes a live item, it calls the Edge Function `site-deploy`, which starts a build through a Vercel Deploy Hook (secret `HUB_DEPLOY_HOOK` in Supabase), at most once a minute. Without the secret nothing happens and you redeploy by hand.
 - **Schema changes**: made in the admin repo (`ADMIN-YUSUF-AIMAN/supabase/migrations/`), then `npx supabase db push --remote --yes` from that folder.
 
 ## SEO
 
 The hub is a client-rendered SPA, so `scripts/prerender.mjs` runs after `vite build` (`npm run build` does both):
 
-- **Per-route HTML**: for every public route it writes `dist/<route>.html` with its own title, description, canonical URL, Open Graph/Twitter tags and JSON-LD. `vercel.json` has `cleanUrls`, so `/courses` serves `courses.html`; unknown paths still fall back to `index.html`.
+- **Per-route HTML**: for every public route it writes `dist/<route>.html` with its own title, description, canonical URL, Open Graph/Twitter tags and JSON-LD.
+- **Page text for crawlers**: the same file has the page's text inside `#root`, between `<!--page:start-->` and `<!--page:end-->`: heading, description, price, the About section, the FAQ and links to related pages. Search engines, AI crawlers and link previews read it without running JavaScript. The app replaces it as soon as it starts, with the same text.
+- **Item SEO from the admin** (migration `20261210000000_item_seo.sql`): each resource, course, app and service has `seo_title`, `seo_description`, `focus_keyword`, `content` (the About section, Markdown), `faqs` (`[{q, a}]`) and `noindex`. Empty SEO fields fall back to the item's own title and description (`src/data/seo.js`). `noindex` items get `noindex, follow` and stay out of the sitemap.
+- **About section**: `src/lib/content.js` turns the Markdown into HTML for both the app and the prerender. It knows the admin editor's blocks: `:::product` (a card for another hub item), `:::callout` and `:::embed` (YouTube and social posts, `src/lib/embeds.js`, a copy of the admin's rules). Raw HTML is shown as text.
+- **IndexNow**: on production builds the script sends pages changed in the last two days to IndexNow (Bing, Yandex and others). The key is in the script and served at `/fdbdca60d85c3bdcd0da2fe6ed0e2973.txt`. Google reads the sitemap instead. `vercel.json` has `cleanUrls`, so `/courses` serves `courses.html`; unknown paths still fall back to `index.html`.
 - **Routes covered**: `/`, `/courses`, `/apps`, `/services`, every service category, and every published resource, course, app and service, plus `/faq` and `/contact`.
 - **Noindex routes**: `/search`, `/privacy-policy` and `/terms` get `noindex`.
 - **Structured data**:
   - WebSite (with a search action), Person and ItemList on Home;
-  - Book/CreativeWork, Course, SoftwareApplication and Service on detail pages;
+  - Book/CreativeWork, Course, SoftwareApplication and Service on detail pages, with the focus keyword as `keywords`;
+  - FAQPage on detail pages that have FAQ entries;
   - FAQPage on `/faq`;
   - BreadcrumbList everywhere else.
 - **Sitemap and robots**: `dist/sitemap.xml` (with `lastmod` from `updated_at`) and `dist/robots.txt`.
 - **Data source**: published rows from Supabase, falling back to `src/data` when Supabase can't be reached, so the build never fails on it.
-- **One source for titles**: titles and descriptions live in `src/data/seo.js` (`PAGE_SEO` and the `*Description` helpers). Both the app (`setHead` in `main.jsx`) and the prerender script use them, so what Google renders matches the HTML.
+- **One source for titles**: titles and descriptions live in `src/data/seo.js` (`PAGE_SEO`, the `*Title` and `*Description` helpers). Row mapping lives in `src/lib/mappers.js`. Both the app (`setHead` in `main.jsx`) and the prerender script use them, so what Google renders matches the HTML.
 - **Template markers**: the SEO block in `index.html` sits between `<!--seo:start-->` and `<!--seo:end-->`. Keep those markers. The script can safely run again on an already prerendered `dist/`.
 - **Icons and share image**:
   - `public/favicon.ico`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` and `site.webmanifest` (the face logo);
