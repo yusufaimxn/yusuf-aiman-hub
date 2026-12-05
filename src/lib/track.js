@@ -2,6 +2,8 @@
 // Each event becomes a row in site_events (Supabase). Nothing personal is sent:
 //   - a random id for this tab's visit (sessionStorage, gone when the tab closes);
 //   - the referring domain on the first page of a visit;
+//   - the utm campaign the visit arrived by, kept for the tab's visit. A blog article on the portfolio links here with
+//     utm_medium=blog&utm_campaign=<slug>, so a download or buy click after it is credited to that article ("blog:<slug>");
 //   - mobile / tablet / desktop.
 // Only the live site records anything (not localhost or previews), and bots are skipped.
 // Visiting any page with ?notrack=1 turns tracking off in that browser (use it on your own devices); ?notrack=0 turns it back on.
@@ -42,12 +44,26 @@ function referrer() {
   } catch { return null; }
 }
 
+// "<utm_medium>:<utm_campaign>", read from the address on arrival and remembered for the visit.
+function campaign() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const name = params.get('utm_campaign');
+    if (name) sessionStorage.setItem('ya-campaign', `${params.get('utm_medium') || 'link'}:${name}`.slice(0, 150));
+    return sessionStorage.getItem('ya-campaign');
+  } catch { return null; }
+}
+// Read it now, before any route tidies the address with history.replaceState and drops the query.
+if (typeof window !== 'undefined') campaign();
+
 const device = () => (window.innerWidth < 640 ? 'mobile' : window.innerWidth < 1024 ? 'tablet' : 'desktop');
 
 export function track(event, itemType, item = {}) {
   if (!enabled()) return;
   try {
+    const from = campaign();
     supabase.from('site_events').insert({
+      ...(from ? { campaign: from } : {}),
       site: 'hub',
       event,
       item_type: itemType || null,

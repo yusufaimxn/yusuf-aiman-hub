@@ -155,6 +155,7 @@ The hub is a client-rendered SPA, so `scripts/prerender.mjs` runs after `vite bu
 - **What is sent:**
   - a random per-tab session id;
   - the referring domain (on the first page of a visit only);
+  - the campaign the visit arrived by, as `<utm_medium>:<utm_campaign>`. It is read when the script loads (before any route tidies the address) and kept for the tab's visit. Links from a portfolio blog article arrive as `blog:<slug>`, so the admin credits the downloads, buy clicks and enquiries that follow to that article.
   - the device class.
 - **What is skipped:** only hub.yusufaiman.me records; localhost, previews and bots do not.
 - **Excluding your own visits:** `?notrack=1` turns tracking off in that browser.
