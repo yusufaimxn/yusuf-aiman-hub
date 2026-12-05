@@ -116,6 +116,7 @@ Adding a fifth section means adding a tab id to `HUB_TABS` and `HUB_LABEL`, an e
 - `price > 0` → **paid** ("RM 29"); the CTA is Buy now, using `buyUrl` or a WhatsApp link.
 - Otherwise, when there is a `fileUrl` → **free**; the CTA is Download.
 - Otherwise → **soon**; the CTA is Register interest, which goes to `/contact`.
+- **Download box**: clicking a free Download opens `ResourceDownloadModal` (`src/main.jsx`). It offers the newsletter ("Subscribe & download") with "No thanks, just download" underneath, so the email is optional. A sign-up posts to the portfolio's `/api/newsletter` (`VITE_PORTFOLIO_URL`, default `https://www.yusufaiman.me`; source `hub:<path>`), then the file downloads and a `newsletter_signup` event is recorded. After a sign-up, `ya-newsletter` in localStorage skips the box on later downloads. Ctrl/⌘-click still downloads directly.
 
 Paid files are never stored in `public/` or in Supabase Storage. They live on the checkout platform.
 

@@ -209,7 +209,7 @@ function PageShell({ children, title, description }) {
     if (title !== 'Loading') setHead(title, description || DEFAULT_DESCRIPTION);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [title, description]);
-  return <><Header /><main>{children}</main><Footer /><ShareDialog /></>;
+  return <><Header /><main>{children}</main><Footer /><ShareDialog /><ResourceDownloadModal /></>;
 }
 
 function SectionHeading({ eyebrow, title, text, action }) {
@@ -221,35 +221,23 @@ function ProductVisual({ product, large = false }) {
   return <div className={`product-visual tone-${product.tone} ${large ? 'large' : ''}`}><div className="visual-top"><span>{product.category}</span><span>{product.mark}</span></div><div className="visual-mark">{product.mark}</div><div className="visual-lines"><i/><i/><i/></div><div className="visual-caption">YUSUF AIMAN / VISUAL LEARNING</div></div>;
 }
 
-function openResourceDownload(resource) {
-  window.dispatchEvent(new CustomEvent('resource-download-request', { detail: resource }));
+// Free downloads open a small box first: leave an email to get new resources (optional), or just download.
+// The address goes to the portfolio's /api/newsletter, the same list as the blog (double opt-in: the reader
+// confirms by email). Once someone subscribes here, later downloads start straight away.
+const NEWSLETTER_API = `${(import.meta.env.VITE_PORTFOLIO_URL || 'https://www.yusufaiman.me').replace(/\/$/, '')}/api/newsletter`;
+const SUBSCRIBED_KEY = 'ya-newsletter';
+const isSubscribed = () => { try { return localStorage.getItem(SUBSCRIBED_KEY) === 'subscribed'; } catch { return false; } };
+
+function startDownload(resource, itemType) {
+  const fileType = resource.fileType || 'pdf';
+  const a = Object.assign(document.createElement('a'), { href: resource.fileUrl, download: resource.downloadName || `${resource.slug}.${fileType}`, rel: 'noopener' });
+  document.body.append(a); a.click(); a.remove();
+  track('download', itemType, resource);
 }
 
-async function saveResourceLead({ resource, email, marketingConsent }) {
-  const payload = {
-    email: email.trim().toLowerCase(),
-    resource_id: resource.slug,
-    resource_title: resource.title,
-    resource_category: resource.category,
-    marketing_consent: marketingConsent,
-    resource_consent: true,
-    consent_timestamp: new Date().toISOString(),
-  };
-  const endpoint = import.meta.env.VITE_RESOURCE_LEAD_ENDPOINT;
-  if (endpoint) {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!response.ok) throw new Error('Lead submission failed');
-    return { persisted: true };
-  }
-  const storageKey = 'yusuf-resource-download-leads';
-  const saved = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
-  const exists = saved.some(lead => lead.email === payload.email && lead.resource_id === payload.resource_id);
-  if (!exists) window.localStorage.setItem(storageKey, JSON.stringify([...saved, { id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, ...payload, created_at: new Date().toISOString() }]));
-  return { persisted: false };
+function openResourceDownload(resource, itemType) {
+  if (isSubscribed()) { startDownload(resource, itemType); return; }
+  window.dispatchEvent(new CustomEvent('resource-download-request', { detail: { resource, itemType } }));
 }
 
 function CardTags({ product, className = '' }) {
@@ -269,87 +257,92 @@ function ProductAction({ product, variant = 'primary' }) {
   }
   if (product.fileUrl) {
     const fileType = product.fileType || 'pdf';
-    const downloadLabel = 'Download';
     const downloadName = product.downloadName || `${product.slug}.${fileType}`;
-    return <a className={`button button-${variant}`} href={product.fileUrl} download={downloadName} onClick={() => track('download', itemType, product)}>{downloadLabel} <Icon name="arrow" /></a>;
+    // A real link (works without JavaScript and for "save link as"); a click opens the download box instead.
+    return <a className={`button button-${variant}`} href={product.fileUrl} download={downloadName} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey) { track('download', itemType, product); return; } event.preventDefault(); openResourceDownload(product, itemType); }}>Download <Icon name="arrow" /></a>;
   }
   return <Button href="/contact" variant={variant}><span className="label-long">Register interest</span><span className="label-short">Notify me</span></Button>;
 }
 
 function ResourceDownloadModal() {
-  const [resource, setResource] = useState(null);
+  const [request, setRequest] = useState(null); // { resource, itemType }
   const [email, setEmail] = useState('');
-  const [resourceConsent, setResourceConsent] = useState(false);
-  const [marketingConsent, setMarketingConsent] = useState(false);
-  const [status, setStatus] = useState('default');
+  const [status, setStatus] = useState('default'); // default | loading | subscribed | downloaded
   const [error, setError] = useState('');
+  const inputRef = useRef(null);
 
   useEffect(() => {
-    const handleRequest = event => {
-      setResource(event.detail);
-      setEmail('');
-      setResourceConsent(false);
-      setMarketingConsent(false);
-      setStatus('default');
-      setError('');
-    };
+    const handleRequest = event => { setRequest(event.detail); setEmail(''); setStatus('default'); setError(''); };
     window.addEventListener('resource-download-request', handleRequest);
     return () => window.removeEventListener('resource-download-request', handleRequest);
   }, []);
 
   useEffect(() => {
-    if (!resource) return undefined;
+    if (!request) return undefined;
     const previousOverflow = document.body.style.overflow;
-    const closeOnEscape = event => { if (event.key === 'Escape' && status !== 'loading') setResource(null); };
+    const closeOnEscape = event => { if (event.key === 'Escape' && status !== 'loading') setRequest(null); };
     document.body.style.overflow = 'hidden';
     document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [resource, status]);
+    const focus = window.setTimeout(() => inputRef.current?.focus(), 60);
+    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', closeOnEscape); window.clearTimeout(focus); };
+  }, [request, status]);
 
-  if (!resource) return null;
-  const downloadName = resource.downloadName || `${resource.slug}.${resource.fileType || 'pdf'}`;
-  const submit = async event => {
+  if (!request) return null;
+  const { resource, itemType } = request;
+  const close = () => { if (status !== 'loading') setRequest(null); };
+  const justDownload = () => { startDownload(resource, itemType); setStatus('downloaded'); };
+
+  const subscribe = async event => {
     event.preventDefault();
-    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-    if (!validEmail) { setError('Please enter a valid email address.'); return; }
-    if (!resourceConsent) { setError('Please agree to receive the requested resource.'); return; }
+    const value = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { setError('Please enter a valid email address.'); inputRef.current?.focus(); return; }
     setError('');
     setStatus('loading');
     try {
-      await saveResourceLead({ resource, email, marketingConsent });
-      setStatus('success');
-    } catch {
-      setStatus('error');
-      setError('We could not process your request. Please try again.');
+      const response = await fetch(NEWSLETTER_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'subscribe', email: value, lang: 'en', source: `hub:${window.location.pathname}`, website: new FormData(event.currentTarget).get('website') || '' }),
+      });
+      const result = await response.json().catch(() => ({ ok: false }));
+      if (!result.ok) throw new Error(result.error === 'email' ? 'Please enter a valid email address.' : result.error === 'busy' ? 'Too many sign-ups right now. Your download still works below.' : 'We could not sign you up just now. Your download still works below.');
+      try { localStorage.setItem(SUBSCRIBED_KEY, 'subscribed'); } catch { /* private mode */ }
+      track('newsletter_signup', itemType, resource);
+      startDownload(resource, itemType);
+      setStatus('subscribed');
+    } catch (err) {
+      setStatus('default');
+      setError(err.message);
     }
   };
-  return <div className="resource-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && status !== 'loading') setResource(null); }}>
+
+  const done = status === 'subscribed' || status === 'downloaded';
+  return <div className="resource-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
     <section className="resource-modal" role="dialog" aria-modal="true" aria-labelledby="resource-modal-title" aria-describedby="resource-modal-description">
-      <button className="resource-modal-close" type="button" onClick={() => setResource(null)} disabled={status === 'loading'} aria-label="Close download dialog"><Icon name="close" /></button>
+      <button className="resource-modal-close" type="button" onClick={close} disabled={status === 'loading'} aria-label="Close download dialog"><Icon name="close" /></button>
       <div className="resource-modal-content">
-        <span className="eyebrow">Free learning resource</span>
-        {status === 'success' ? <>
-          <h2 id="resource-modal-title">Your resource is ready.</h2>
-          <p id="resource-modal-description">Thank you. You can now access your learning material.</p>
-          <a className="button button-primary resource-modal-download" href={resource.fileUrl} download={downloadName} onClick={() => track('download', 'resource', resource)}>Download Now <Icon name="arrow" /></a>
+        <span className="eyebrow">Free download</span>
+        {done ? <>
+          <h2 id="resource-modal-title">{status === 'subscribed' ? 'Downloading. Check your inbox.' : 'Your download has started.'}</h2>
+          <p id="resource-modal-description">{status === 'subscribed'
+            ? 'I sent you a link to confirm your subscription. It may take a minute, and sometimes lands in spam or promotions.'
+            : 'If it did not start, use the button below.'}</p>
+          <a className="button button-primary resource-modal-download" href={resource.fileUrl} download={resource.downloadName || `${resource.slug}.${resource.fileType || 'pdf'}`} onClick={() => track('download', itemType, resource)}>Download again <Icon name="arrow" /></a>
+          <button className="resource-modal-skip" type="button" onClick={close}>Close</button>
         </> : <>
-          <h2 id="resource-modal-title">Where should we send your resource?</h2>
-          <p id="resource-modal-description">Enter your email address to access this learning material.</p>
-          <div className="resource-modal-resource"><div className="resource-modal-thumb"><ProductVisual product={resource} /></div><div><strong>{resource.title}</strong><span>{resource.category}</span><p>{resource.description}</p></div></div>
-          <form className="resource-modal-form" onSubmit={submit} noValidate>
-            <label htmlFor="resource-email">Email Address</label>
-            <input id="resource-email" type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" autoFocus disabled={status === 'loading'} />
-            <label className="resource-checkbox"><input type="checkbox" checked={resourceConsent} onChange={event => setResourceConsent(event.target.checked)} disabled={status === 'loading'} /><span>I agree to receive the requested resource and acknowledge the <a href="/privacy-policy">Privacy Policy</a>.</span></label>
-            <label className="resource-checkbox"><input type="checkbox" checked={marketingConsent} onChange={event => setMarketingConsent(event.target.checked)} disabled={status === 'loading'} /><span>Send me occasional technology insights and new learning resources.</span></label>
-            {error && <p className="resource-modal-error" role="alert">{error}</p>}
-            <button className="button button-primary resource-modal-submit" type="submit" disabled={status === 'loading'}>{status === 'loading' ? 'Preparing your resource...' : 'Get My Resource'} {!status || status !== 'loading' ? <Icon name="arrow" /> : null}</button>
+          <h2 id="resource-modal-title">Get new resources like this one.</h2>
+          <p id="resource-modal-description">Leave your email and I'll send you the next free guide when it's out. One short email at a time, no spam. It's optional.</p>
+          <div className="resource-modal-resource"><div className="resource-modal-thumb"><ProductVisual product={resource} /></div><div><strong>{resource.title}</strong><span>{resource.category}</span>{resource.description && <p>{resource.description}</p>}</div></div>
+          <form className="resource-modal-form" onSubmit={subscribe} noValidate>
+            <label htmlFor="resource-email">Email address</label>
+            <input ref={inputRef} id="resource-email" type="email" name="email" value={email} onChange={event => { setEmail(event.target.value); setError(''); }} placeholder="you@example.com" autoComplete="email" inputMode="email" maxLength={254} disabled={status === 'loading'} aria-invalid={Boolean(error)} aria-describedby={error ? 'resource-modal-error' : 'resource-modal-fine'} />
+            <input className="resource-modal-trap" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+            {error && <p className="resource-modal-error" id="resource-modal-error" role="alert">{error}</p>}
+            <button className="button button-primary resource-modal-submit" type="submit" disabled={status === 'loading'}>{status === 'loading' ? 'Subscribing…' : 'Subscribe & download'} {status !== 'loading' && <Icon name="arrow" />}</button>
           </form>
-          <small className="resource-modal-note">No account required. Your email will only be used according to our privacy policy.</small>
+          <button className="resource-modal-skip" type="button" onClick={justDownload} disabled={status === 'loading'}>No thanks, just download</button>
+          <small className="resource-modal-note" id="resource-modal-fine">You'll get an email to confirm. Unsubscribe any time with one click. See the <a href="/privacy-policy">Privacy Policy</a>.</small>
         </>}
-        {status === 'error' && <button className="resource-modal-retry" type="button" onClick={() => { setStatus('default'); setError(''); }}>Try again</button>}
       </div>
     </section>
   </div>;

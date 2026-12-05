@@ -430,6 +430,12 @@ kbd { display:grid; place-items:center; min-width:24px; height:24px; padding:0 6
 .resource-modal-submit:disabled { cursor:wait; opacity:.7; }
 .resource-modal-note { display:block; margin-top:14px; color:var(--fg-3); font-size:11px; }
 .resource-modal-retry { margin-top:14px; padding:0; border:0; background:none; color:var(--fg); font-size:13px; font-weight:600; border-bottom:1px solid var(--fg); }
+.resource-modal-skip { display:block; margin:14px auto 0; padding:6px 10px; border:0; background:none; color:var(--fg-2); font:inherit; font-size:14px; font-weight:500; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.resource-modal-skip:hover { color:var(--fg); }
+.resource-modal-skip:disabled { opacity:.5; cursor:not-allowed; }
+.resource-modal-trap { position:absolute; left:-10000px; width:1px; height:1px; opacity:0; }
+.resource-modal-note a { color:inherit; text-decoration:underline; }
+.resource-modal-content>.resource-modal-note { text-align:center; }
 
 /* ---------- Footer ---------- */
 .footer { padding:64px 0 28px; border-top:1px solid var(--line); background:var(--bg); }
