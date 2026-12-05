@@ -467,6 +467,20 @@ function StoreHero({ eyebrow, title, text, stats }) {
 }
 
 // Compact dropdown: a labelled pill on desktop, a round icon button on mobile. Custom menu, so it stays on-theme.
+// Grid or list view of the catalogue. The choice is kept in this browser.
+const VIEW_KEY = 'hub-catalog-view';
+function useCatalogView() {
+  const [view, setViewState] = useState(() => { try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; } });
+  const setView = next => { setViewState(next); try { localStorage.setItem(VIEW_KEY, next); } catch { /* private mode */ } };
+  return [view, setView];
+}
+
+function ViewToggle({ value, onChange }) {
+  return <div className="sf-view" role="group" aria-label="View">
+    {[['grid', 'Grid view'], ['list', 'List view']].map(([v, label]) => <button key={v} type="button" aria-pressed={value === v} aria-label={label} title={label} onClick={() => onChange(v)}><Icon name={v} /></button>)}
+  </div>;
+}
+
 function ControlSelect({ icon, label, value, defaultValue, onChange, options }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
@@ -574,6 +588,7 @@ function Home({ initialTab, initialDivision = 'All' }) {
   const [filters, setFilters] = useState({ resources: 'All', courses: 'All', apps: 'All', services: initialDivision });
   const [sorts, setSorts] = useState({ resources: 'featured', courses: 'featured', apps: 'default', services: 'default' });
   const [price, setPrice] = useState('all');
+  const [view, setView] = useCatalogView();
   const catalogRef = useRef(null);
 
   const sections = useMemo(() => {
@@ -640,11 +655,13 @@ function Home({ initialTab, initialDivision = 'All' }) {
     <ControlSelect icon="grid" label={sec.filterLabel} value={filter} defaultValue="All" onChange={setFilter} options={[['All', `All ${sec.noun[1]}`, matching.length], ...sec.cats.map(c => [c, sec.labelOf(c), matching.filter(item => sec.catOf(item) === c).length])]} />
     {tab === 'resources' && sec.hasPaid && <ControlSelect icon="tag" label="Price" value={price} defaultValue="all" onChange={setPrice} options={[['all', 'Any price'], ['free', 'Free'], ['paid', 'Paid']]} />}
     <ControlSelect icon="sort" label="Sort" value={sort} defaultValue={sec.defaultSort} onChange={value => setSorts({ ...sorts, [tab]: value })} options={sec.sortOptions} />
+    <ViewToggle value={view} onChange={setView} />
   </div>;
 
+  const gridClass = `sf-grid${view === 'list' ? ' is-list' : ''}`;
   const grid = tab === 'apps'
-    ? <div className="sf-grid">{list.map((app, i) => <ApplicationCard key={app.id} application={app} index={i} />)}</div>
-    : <div className="sf-grid">{list.map((item, i) => tab === 'resources' ? <StoreCard key={item.slug} product={item} index={i} /> : tab === 'courses' ? <CourseCard key={item.slug || item.title} course={item} index={i} /> : <ServiceCard key={item.code} item={item} index={i} />)}</div>;
+    ? <div className={gridClass}>{list.map((app, i) => <ApplicationCard key={app.id} application={app} index={i} />)}</div>
+    : <div className={gridClass}>{list.map((item, i) => tab === 'resources' ? <StoreCard key={item.slug} product={item} index={i} /> : tab === 'courses' ? <CourseCard key={item.slug || item.title} course={item} index={i} /> : <ServiceCard key={item.code} item={item} index={i} />)}</div>;
 
   return <PageShell title={PAGE_SEO.resources.title} description={PAGE_SEO.resources.description}>
     <div className="storefront-home">

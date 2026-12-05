@@ -781,3 +781,49 @@ kbd { display:grid; place-items:center; min-width:24px; height:24px; padding:0 6
   .item-product-media { width:56px; height:56px; }
   .item-product > svg { display:none; }
 }
+
+/* Grid or list view of the catalogue: the toggle beside Category and Sort, and the list layout (one row per card).
+   The hub (src/styles.css) and the portfolio (app/globals.css) share these rules: keep them in step. */
+.sf-view { display:inline-flex; flex:none; gap:2px; height:36px; padding:3px; border:1px solid var(--line); border-radius:var(--r-pill); background:var(--surface); }
+.sf-view button { display:grid; place-items:center; width:32px; height:28px; padding:0; border:0; border-radius:var(--r-pill); background:none; color:var(--fg-3); cursor:pointer; transition:background var(--t-fast) ease, color var(--t-fast) ease; }
+.sf-view button:hover { color:var(--fg); }
+.sf-view button[aria-pressed='true'] { background:var(--inv-bg); color:var(--inv-fg); }
+.sf-view button:focus-visible { outline:2px solid var(--fg); outline-offset:2px; }
+.sf-view .icon { width:15px; height:15px; }
+
+.sf-grid.is-list { grid-template-columns:minmax(0,1fr); gap:12px; }
+.sf-grid.is-list .sf-card { display:grid; grid-template-columns:220px minmax(0,1fr) auto; }
+.sf-grid.is-list .sf-card:hover { transform:translateY(-2px); }
+.sf-grid.is-list .sf-card > .sf-card-media, .sf-grid.is-list .sf-card > .svc-card-media { grid-row:1 / span 2; aspect-ratio:auto; height:100%; min-height:150px; border-bottom:0; border-right:1px solid var(--line); }
+.sf-grid.is-list .sf-flag { top:auto; right:auto; bottom:10px; left:10px; }
+.sf-grid.is-list .app-card-media .application-logo-frame { width:76px; height:76px; border-radius:20px; }
+.sf-grid.is-list .app-card-media .application-logo-frame img { width:48px; height:48px; }
+.sf-grid.is-list .sf-card-body { grid-row:1 / span 2; justify-content:center; padding:20px 24px; }
+.sf-grid.is-list .sf-card-body h3 { min-height:0; font-size:17px; }
+.sf-grid.is-list .sf-card-body p, .sf-grid.is-list .sf-tags { min-height:0; }
+.sf-grid.is-list .sf-card-body p { max-width:68ch; margin-top:8px; font-size:14px; }
+.sf-grid.is-list .sf-card-foot { grid-row:1 / span 2; flex-direction:column; align-items:flex-end; justify-content:center; gap:12px; min-width:230px; padding:20px 24px; }
+.sf-grid.is-list .sf-card-foot .sf-card-actions { justify-content:flex-end; }
+@media (max-width:900px) {
+  .sf-grid.is-list .sf-card { grid-template-columns:170px minmax(0,1fr); }
+  .sf-grid.is-list .sf-card-body { grid-row:auto; padding:18px 20px 6px; }
+  .sf-grid.is-list .sf-card-foot { grid-row:auto; grid-column:2; flex-direction:row; align-items:center; justify-content:space-between; min-width:0; padding:8px 20px 18px; }
+}
+@media (max-width:640px) {
+  .sf-grid.is-list { gap:10px; }
+  .sf-grid.is-list .sf-card { grid-template-columns:104px minmax(0,1fr); }
+  .sf-grid.is-list .sf-card > .sf-card-media, .sf-grid.is-list .sf-card > .svc-card-media { grid-row:auto; height:auto; min-height:0; aspect-ratio:1 / 1; align-self:start; border-bottom:1px solid var(--line); border-radius:0 0 var(--r-md) 0; }
+  .sf-grid.is-list .sf-badge, .sf-grid.is-list .sf-flag { display:none; }
+  .sf-grid.is-list .app-card-media .application-logo-frame { width:56px; height:56px; border-radius:16px; }
+  .sf-grid.is-list .app-card-media .application-logo-frame img { width:36px; height:36px; }
+  .sf-grid.is-list .sf-card-body { padding:12px 14px 8px; }
+  .sf-grid.is-list .sf-card-body h3 { font-size:14px; }
+  .sf-grid.is-list .sf-card-body p { display:-webkit-box; margin-top:4px; font-size:12.5px; }
+  .sf-grid.is-list .sf-tags { display:none; }
+  .sf-grid.is-list .sf-card-foot { grid-column:1 / -1; flex-wrap:nowrap; padding:10px 12px 12px; border-top:1px solid var(--line); }
+  .sf-grid.is-list .sf-card-foot .sf-price { flex-basis:auto; }
+  .sf-grid.is-list .sf-card-foot .sf-card-actions { flex:none; width:auto; }
+  .sf-grid.is-list .sf-card-actions .button { flex:none; }
+  .sf-view { height:36px; }
+  .sf-view button { width:28px; }
+}
