@@ -827,3 +827,9 @@ kbd { display:grid; place-items:center; min-width:24px; height:24px; padding:0 6
   .sf-view { height:36px; }
   .sf-view button { width:28px; }
 }
+
+/* Privacy policy (PrivacyPage in main.jsx): the About-section prose, kept to a readable width. */
+.legal-prose { max-width:760px; }
+.legal-prose h2 { margin-top:2.2em; }
+.legal-prose > h2:first-of-type { margin-top:1.4em; }
+.legal-prose code { padding:1px 6px; border:1px solid var(--line); border-radius:6px; background:var(--muted-bg); font-family:var(--font-mono); font-size:.86em; }

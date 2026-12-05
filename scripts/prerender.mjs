@@ -280,7 +280,10 @@ function buildRoutes(c) {
   add({ path: '/contact', ...PAGE_SEO.contact, schema: [{ '@type': 'ContactPage', name: PAGE_SEO.contact.title, url: `${SITE_URL}/contact`, about: publisher }, crumbs([['Home', '/'], ['Contact', '/contact']])] }, '0.5', 'monthly');
 
   // Reachable but kept out of search results.
-  for (const key of ['search', 'privacy', 'terms']) add({ ...PAGE_SEO[key], noindex: true }, null);
+  // The privacy policy and terms (src/data/privacy.js, terms.js) are indexed; the search page is not.
+  add(PAGE_SEO.privacy, null);
+  add(PAGE_SEO.terms, null);
+  add({ ...PAGE_SEO.search, noindex: true }, null);
   return routes;
 }
 

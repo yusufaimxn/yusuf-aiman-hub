@@ -10,8 +10,8 @@ export const PAGE_SEO = {
   services: { path: '/services', title: 'Website, App & Software Development Services in Malaysia | Yusuf Aiman Hub', description: 'Website development, web and mobile apps, business systems and digital services in Malaysia by Yusuf Aiman. Clear scope, honest pricing and a short brief to get started.' },
   faq: { path: '/faq', title: 'FAQ | Yusuf Aiman Hub', description: 'Answers about the Yusuf Aiman Hub: how the resources work, which are free, hiring Yusuf for a project and suggesting topics.' },
   contact: { path: '/contact', title: 'Contact | Yusuf Aiman Hub', description: 'Contact Yusuf Aiman about resources, courses, apps or a website, app or software project.' },
-  privacy: { path: '/privacy-policy', title: 'Privacy Policy | Yusuf Aiman Hub', description: 'How the Yusuf Aiman Hub handles your information.' },
-  terms: { path: '/terms', title: 'Terms | Yusuf Aiman Hub', description: 'Terms for using the Yusuf Aiman Hub.' },
+  privacy: { path: '/privacy-policy', title: 'Privacy Policy | Yusuf Aiman Hub', description: 'What the Yusuf Aiman Hub collects, why, and your rights: anonymous visit statistics, an optional newsletter, no advertising trackers and no cookies of its own.' },
+  terms: { path: '/terms', title: 'Terms | Yusuf Aiman Hub', description: 'How you can use the Yusuf Aiman Hub: free resources, paid resources and courses, apps and services, refunds, and your rights.' },
   search: { path: '/search', title: 'Search | Yusuf Aiman Hub', description: 'Search resources, apps, courses and services.' },
 };
 

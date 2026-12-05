@@ -7,6 +7,8 @@ import { Icon, ThemeToggle, formatPrice, getPricing } from './ui/shared';
 import { faqs } from './data/faqs.js';
 import { PAGE_SEO, SITE_URL, resourceDescription, courseDescription, appDescription, serviceDescription, resourceTitle, courseTitle, appTitle, serviceTitle } from './data/seo.js';
 import { renderContent, catalogResolver, faqList } from './lib/content.js';
+import { PRIVACY_MARKDOWN, PRIVACY_UPDATED } from './data/privacy.js';
+import { TERMS_MARKDOWN, TERMS_UPDATED } from './data/terms.js';
 import './styles.css';
 
 // The admin moved to its own app; old /admin links are sent there (vercel.json redirects too).
@@ -834,7 +836,16 @@ function ContactPage() { const [sent, setSent] = useState(false); const [error, 
 
 function FAQPage() { const [open, setOpen] = useState(0); return <PageShell title={PAGE_SEO.faq.title} description={PAGE_SEO.faq.description}><PageIntro eyebrow="Frequently asked" title={<>Questions that often <em>come up.</em></>} text="Short answers about the hub, its content and how to get started." /><section className="section section-after-intro"><div className="container faq-list">{faqs.map(([q, a], i) => <div className={`faq-item ${open === i ? 'open' : ''}`} key={q}><button onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i}><span>0{i + 1}</span><b>{q}</b><Icon name="chevron" /></button>{open === i && <div className="faq-answer"><p>{a}</p></div>}</div>)}</div></section></PageShell>; }
 
-function SimplePage({ seo, eyebrow, heading, text }) { return <PageShell title={seo.title} description={seo.description}><PageIntro eyebrow={eyebrow} title={heading} text={text} /><section className="section section-after-intro"><div className="container legal-copy"><h2>Important note</h2><p>This page is an early content framework for the Yusuf Aiman Digital Hub. Official content and final terms should be reviewed before the site launches in production.</p><p>Use the Contact page for questions while the full information is being prepared.</p></div></section></PageShell>; }
+
+// The privacy policy (data/privacy.js) and terms (data/terms.js): Markdown rendered with the same styles as an
+// item's About section.
+function LegalPage({ seo, heading, text, markdown }) {
+  const html = useMemo(() => renderContent(markdown).html, [markdown]);
+  return <PageShell title={seo.title} description={seo.description}>
+    <PageIntro eyebrow="Legal" title={heading} text={text} />
+    <section className="section section-after-intro"><div className="container"><div className="item-prose legal-prose" dangerouslySetInnerHTML={{ __html: html }} /></div></section>
+  </PageShell>;
+}
 
 function LegacyProductsRedirect({ slug }) {
   useEffect(() => {
@@ -912,8 +923,8 @@ function App() {
   if (path === '/about') { window.history.replaceState({}, '', '/'); return <Home />; }
   if (path === '/contact') return <ContactPage />;
   if (path === '/faq') return <FAQPage />;
-  if (path === '/privacy-policy') return <SimplePage seo={PAGE_SEO.privacy} eyebrow="Legal" heading={<>Privacy, explained with <em>care.</em></>} text="A short privacy policy framework for this hub." />;
-  if (path === '/terms') return <SimplePage seo={PAGE_SEO.terms} eyebrow="Legal" heading={<>Simple terms for a <em>clear experience.</em></>} text="A short terms framework for using this hub." />;
+  if (path === '/privacy-policy') return <LegalPage seo={PAGE_SEO.privacy} markdown={PRIVACY_MARKDOWN} heading={<>Privacy, explained with <em>care.</em></>} text={`What the hub collects, why, and what you can do about it. Last updated ${PRIVACY_UPDATED}.`} />;
+  if (path === '/terms') return <LegalPage seo={PAGE_SEO.terms} markdown={TERMS_MARKDOWN} heading={<>Simple terms for a <em>clear experience.</em></>} text={`How you can use the hub's resources, courses, apps and services. Last updated ${TERMS_UPDATED}.`} />;
   return <Home />;
 }
 
